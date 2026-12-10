@@ -3065,6 +3065,63 @@ app.get('/api/storage/download', requireAuth, driveLimiter, (req, res) => {
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+// ---------------------------------------------------------------- NK-Brands Drive AI
+// An intelligence layer over the drive: ask, search inside files, summarise,
+// tidy up, find duplicates. Retrieval always runs locally; only the selected
+// excerpts ever reach the user's own AI provider.
+const driveAiLimiter = rateLimit({ windowMs: 60_000, max: 40, key: (req) => req.session.userId || req.ip });
+
+app.get('/api/drive-ai/status', requireAuth, driveAiLimiter, async (req, res) => {
+  try { res.json(await driveAi.status(req.user.id, { force: req.query.force === '1' })); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
+app.post('/api/drive-ai/reindex', requireAuth, driveAiLimiter, async (req, res) => {
+  try { res.json(await driveAi.reindex(req.user.id)); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
+app.get('/api/drive-ai/search', requireAuth, driveAiLimiter, async (req, res) => {
+  try {
+    const r = await driveAi.search(req.user.id, req.query.q, { limit: Number(req.query.limit) || 15 });
+    res.json(r);
+  } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+
+app.post('/api/drive-ai/ask', requireAuth, driveAiLimiter, async (req, res) => {
+  try {
+    const r = await driveAi.ask(req.user.id, req.body.question, { force: req.body.force === true });
+    audit.fromReq(req, 'drive.ai.ask', { targetType: 'drive', targetId: 'ask', targetLabel: 'Drive AI', detail: `Asked: ${String(req.body.question || '').slice(0, 120)}` });
+    res.json(r);
+  } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+
+app.post('/api/drive-ai/summarize', requireAuth, driveAiLimiter, async (req, res) => {
+  try {
+    const r = await driveAi.summarize(req.user.id, req.body.path);
+    audit.fromReq(req, 'drive.ai.summarize', { targetType: 'file', targetId: String(req.body.path || ''), targetLabel: String(req.body.path || '').split('/').pop() });
+    res.json(r);
+  } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+
+app.get('/api/drive-ai/organize', requireAuth, driveAiLimiter, (req, res) => {
+  try { res.json(driveAi.organizePlan(req.user.id, { path: req.query.path })); }
+  catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+
+app.post('/api/drive-ai/organize', requireAuth, driveAiLimiter, (req, res) => {
+  try {
+    const r = driveAi.applyPlan(req.user.id, req.body.moves);
+    audit.fromReq(req, 'drive.ai.organize', { targetType: 'drive', targetId: 'organize', targetLabel: 'Drive AI', detail: `Moved ${r.moved} file(s)` });
+    res.json(r);
+  } catch (e) { res.status(e.status || 400).json({ error: e.message }); }
+});
+
+app.get('/api/drive-ai/insights', requireAuth, driveAiLimiter, async (req, res) => {
+  try { res.json(await driveAi.insights(req.user.id)); }
+  catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
 app.get('/api/admin/storage', requireAdmin, (req, res) => {
   const users = db.data.users || [];
   res.json({
