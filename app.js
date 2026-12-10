@@ -46,6 +46,11 @@ const siteSearch = require('./lib/site-search');
 const team = require('./lib/team');
 const mailer = require('./lib/mailer');
 const authmail = require('./lib/authmail');
+const twofactor = require('./lib/twofactor');
+const audit = require('./lib/audit');
+const accountdata = require('./lib/accountdata');
+const ladybugAgent = require('./lib/ladybug-agent');
+const waAi = require('./lib/wa-ai');
 const { securityHeaders, rateLimit } = require('./lib/security');
 
 // Bot lifecycle events are already emitted on the shared bus for webhooks; mirror them into
@@ -112,6 +117,67 @@ const upload = multer({
 // ---------------------------------------------------------------- helpers
 const uid = () => crypto.randomBytes(9).toString('hex');
 
+// Minimal cookie helpers (no cookie-parser dependency). Only used for the
+// "remember this browser" token, which is httpOnly and signed by the server.
+function readCookie(req, name) {
+  const raw = (req.headers && req.headers.cookie) || '';
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    if (part.slice(0, i).trim() === name) {
+      try { return decodeURIComponent(part.slice(i + 1).trim()); } catch (e) { return part.slice(i + 1).trim(); }
+    }
+  }
+  return '';
+}
+
+function setCookie(res, name, value, maxAgeSec) {
+  const bits = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${Math.round(maxAgeSec)}`];
+  if (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'false') bits.push('Secure');
+  res.append('Set-Cookie', bits.join('; '));
+}
+
+function clearCookie(res, name) {
+  res.append('Set-Cookie', `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+}
+
+/** A short, human label for the trusted-device list. */
+function deviceLabel(req) {
+  const ua = String((req.headers && req.headers['user-agent']) || '');
+  const browser = /Edg\//.test(ua) ? 'Edge'
+    : /OPR\//.test(ua) ? 'Opera'
+      : /Chrome\//.test(ua) ? 'Chrome'
+        : /Safari\//.test(ua) ? 'Safari'
+          : /Firefox\//.test(ua) ? 'Firefox'
+            : 'Browser';
+  const os = /Android/.test(ua) ? 'Android'
+    : /iPhone|iPad|iPod/.test(ua) ? 'iOS'
+      : /Windows/.test(ua) ? 'Windows'
+        : /Mac OS X/.test(ua) ? 'macOS'
+          : /Linux/.test(ua) ? 'Linux'
+            : '';
+  return os ? `${browser} on ${os}` : browser;
+}
+
+/** Shared tail of a successful sign-in (password only, or password + code). */
+function finishLogin(req, res, user, ip, how) {
+  db.updateUser(user.id, { lastLogin: new Date().toISOString() });
+  req.session.userId = user.id;
+  activity.log(user.id, {
+    type: 'security',
+    title: 'Signed in',
+    detail: `From ${ip || 'an unknown address'}${how ? ` (${how})` : ''}`,
+  });
+  audit.record({
+    action: 'auth.login',
+    actorId: user.id,
+    actorName: user.username,
+    detail: how ? `Signed in with ${how}` : 'Signed in with password',
+    ip,
+  });
+  return res.json({ ok: true, user: publicUser(user) });
+}
+
 function publicUser(u) {
   return {
     id: u.id,
@@ -135,6 +201,8 @@ function publicUser(u) {
     parentalUntil: u.parentalUntil || null,
     bizguardUntil: u.bizguardUntil || null,
     apiUntil: u.apiUntil || null,
+    twoFactorEnabled: twofactor.isEnabled(u),
+    deletion: u.deletion ? { requestedAt: u.deletion.requestedAt, purgeAt: u.deletion.purgeAt, daysLeft: accountdata.daysLeft(u) } : null,
   };
 }
 
@@ -289,17 +357,82 @@ app.post('/api/auth/login', authLimiter, (req, res) => {
   const { username, password } = req.body || {};
   if (!username || !password) return res.status(400).json({ error: 'Username and password are required' });
 
+  const ip = String(req.ip || '').replace(/^::ffff:/, '');
   const user = db.findUserByUsername(username);
   if (!user || !bcrypt.compareSync(String(password), user.passwordHash)) {
+    audit.record({ action: 'auth.login.failed', actorName: String(username).slice(0, 60), detail: 'Wrong username or password', ip });
     return res.status(401).json({ error: 'Invalid username or password' });
   }
-  db.updateUser(user.id, { lastLogin: new Date().toISOString() });
-  req.session.userId = user.id;
-  activity.log(user.id, { type: 'security', title: 'Signed in', detail: 'From ' + String(req.ip || 'an unknown address').replace(/^::ffff:/, '') });
-  res.json({ ok: true, user: publicUser(user) });
+
+  // Second factor. A browser that was explicitly trusted skips the code; every
+  // other client gets a ten-minute challenge instead of a session.
+  if (twofactor.isEnabled(user)) {
+    const device = twofactor.matchDevice(user, readCookie(req, twofactor.DEVICE_COOKIE));
+    if (device) {
+      db.save();
+      return finishLogin(req, res, user, ip, `remembered browser (${device.label || 'Browser'})`);
+    }
+    return res.json({
+      ok: false,
+      twoFactorRequired: true,
+      challenge: twofactor.issueChallenge(user.id),
+      expiresInSec: Math.round(twofactor.CHALLENGE_TTL / 1000),
+      methods: ['authenticator', 'backup'],
+    });
+  }
+
+  return finishLogin(req, res, user, ip, '');
+});
+
+// Step two of the sign-in: the six-digit code (or a backup code) plus the
+// signed challenge handed out above. The challenge is bound to the user id and
+// expires after ten minutes, so it cannot be replayed or pointed elsewhere.
+app.post('/api/auth/login/2fa', authLimiter, (req, res) => {
+  const body = req.body || {};
+  const ip = String(req.ip || '').replace(/^::ffff:/, '');
+  const challenge = twofactor.readChallenge(body.challenge);
+  if (!challenge) {
+    return res.status(400).json({ error: 'This sign-in attempt has expired. Enter your password again.', code: 'challenge-expired' });
+  }
+  const user = db.findUserById(challenge.userId);
+  if (!user) return res.status(401).json({ error: 'Account not found.' });
+
+  const result = twofactor.verify(user, body.code);
+  if (!result.ok) {
+    activity.log(user.id, { type: 'security', title: 'Wrong two-factor code', detail: result.error });
+    audit.record({ action: 'auth.2fa.failed', actorId: user.id, actorName: user.username, detail: result.error, ip });
+    return res.status(result.code === 'locked' ? 429 : 401).json({ error: result.error, code: result.code, attemptsLeft: result.attemptsLeft });
+  }
+
+  if (result.method === 'backup') {
+    activity.log(user.id, { type: 'security', title: 'Backup code used', detail: `${result.left} backup code(s) left.` });
+    audit.record({ action: 'auth.2fa.backup', actorId: user.id, actorName: user.username, detail: `${result.left} backup code(s) left`, ip });
+  }
+
+  let deviceToken = null;
+  if (body.remember) {
+    const made = twofactor.trustDevice(user, deviceLabel(req));
+    db.save();
+    deviceToken = made.token;
+    audit.record({
+      action: 'auth.device.trusted',
+      actorId: user.id,
+      actorName: user.username,
+      targetType: 'device',
+      targetId: made.device.id,
+      targetLabel: made.device.label,
+      detail: 'Browser remembered for 30 days',
+      ip,
+    });
+  }
+
+  finishLogin(req, res, user, ip, result.method === 'backup' ? 'backup code' : 'authenticator code');
+  if (deviceToken) setCookie(res, twofactor.DEVICE_COOKIE, deviceToken, twofactor.DEVICE_TTL / 1000);
 });
 
 app.post('/api/auth/logout', (req, res) => {
+  const user = req.session.userId ? db.findUserById(req.session.userId) : null;
+  if (user) audit.record({ action: 'auth.logout', actorId: user.id, actorName: user.username, ip: String(req.ip || '').replace(/^::ffff:/, '') });
   req.session.destroy(() => res.json({ ok: true }));
 });
 
@@ -468,7 +601,133 @@ app.post('/api/account/password', requireAuth, (req, res) => {
   // Sign out every other device that uses this account; keep this one.
   const signedOut = sessionStore.destroyForUser(req.user.id, req.sessionID);
   activity.log(req.user.id, { type: 'security', title: 'Password changed', detail: signedOut ? `${signedOut} other session(s) signed out.` : 'No other sessions were active.' });
+  audit.fromReq(req, 'auth.password', { targetType: 'user', targetId: req.user.id, targetLabel: req.user.username, detail: signedOut ? `${signedOut} other session(s) signed out` : 'No other sessions active' });
   res.json({ ok: true, signedOutOthers: signedOut });
+});
+
+// ---------------------------------------------------------------- account security (2FA, devices, data rights)
+// Everything in this block is free: a hosting platform that stores WhatsApp
+// sessions has no business charging for the lock on the front door.
+const securityLimiter = rateLimit({ windowMs: 10 * 60_000, max: 40, message: 'Too many security requests. Wait a few minutes and try again.' });
+
+app.get('/api/account/security', requireAuth, (req, res) => {
+  res.json({
+    twoFactor: twofactor.status(req.user),
+    deletion: accountdata.deletionOf(req.user)
+      ? { ...accountdata.deletionOf(req.user), daysLeft: accountdata.daysLeft(req.user) }
+      : null,
+    graceDays: accountdata.GRACE_DAYS,
+    username: req.user.username,
+    email: req.user.email || null,
+  });
+});
+
+// Start enrolment: returns a fresh secret and the otpauth:// URI. Nothing is
+// enforced until a code is confirmed, so closing the tab cannot lock anyone out.
+app.post('/api/account/2fa/setup', requireAuth, securityLimiter, (req, res) => {
+  if (twofactor.isEnabled(req.user)) {
+    return res.status(409).json({ error: 'Two-factor is already on. Turn it off first if you want a new secret.' });
+  }
+  const out = twofactor.begin(req.user);
+  res.json({ ok: true, ...out });
+});
+
+app.post('/api/account/2fa/enable', requireAuth, securityLimiter, (req, res) => {
+  const code = (req.body || {}).code;
+  if (twofactor.isEnabled(req.user)) return res.status(409).json({ error: 'Two-factor is already on.' });
+  const r = twofactor.enable(req.user, code);
+  if (!r.ok) return res.status(400).json({ error: r.error, code: r.code });
+  activity.log(req.user.id, { type: 'security', title: 'Two-factor authentication switched on', detail: 'Sign-in now needs a code from your authenticator app.' });
+  audit.fromReq(req, 'auth.2fa.enabled', { targetType: 'user', targetId: req.user.id, targetLabel: req.user.username, detail: 'TOTP enrolment confirmed' });
+  res.json({ ok: true, backupCodes: r.backupCodes, twoFactor: twofactor.status(req.user) });
+});
+
+app.post('/api/account/2fa/disable', requireAuth, securityLimiter, (req, res) => {
+  if (!twofactor.isEnabled(req.user)) return res.status(400).json({ error: 'Two-factor is not on.' });
+  const body = req.body || {};
+  if (!body.password || !bcrypt.compareSync(String(body.password), req.user.passwordHash)) {
+    return res.status(401).json({ error: 'Your password is wrong.' });
+  }
+  const check = twofactor.verify(req.user, body.code);
+  if (!check.ok) return res.status(401).json({ error: check.error || 'That code is not right.', code: check.code });
+  twofactor.disable(req.user);
+  clearCookie(res, twofactor.DEVICE_COOKIE);
+  activity.log(req.user.id, { type: 'security', title: 'Two-factor authentication switched off', detail: 'Sign-in only needs a password again.' });
+  audit.fromReq(req, 'auth.2fa.disabled', { targetType: 'user', targetId: req.user.id, targetLabel: req.user.username, detail: 'Confirmed with password and code' });
+  res.json({ ok: true });
+});
+
+// Fresh backup codes. The old ones stop working immediately.
+app.post('/api/account/2fa/backup-codes', requireAuth, securityLimiter, (req, res) => {
+  if (!twofactor.isEnabled(req.user)) return res.status(400).json({ error: 'Turn two-factor on first.' });
+  const check = twofactor.verify(req.user, (req.body || {}).code);
+  if (!check.ok) return res.status(401).json({ error: check.error || 'That code is not right.', code: check.code });
+  const codes = twofactor.regenerateBackupCodes(req.user);
+  activity.log(req.user.id, { type: 'security', title: 'Backup codes regenerated', detail: 'Older backup codes no longer work.' });
+  audit.fromReq(req, 'auth.2fa.codes', { targetType: 'user', targetId: req.user.id, targetLabel: req.user.username, detail: '10 new backup codes issued' });
+  res.json({ ok: true, backupCodes: codes });
+});
+
+// Remembered browsers.
+app.get('/api/account/devices', requireAuth, (req, res) => {
+  const current = readCookie(req, twofactor.DEVICE_COOKIE);
+  res.json({ devices: twofactor.listDevices(req.user, current), days: Math.round(twofactor.DEVICE_TTL / 86400000) });
+});
+
+app.delete('/api/account/devices/:id', requireAuth, securityLimiter, (req, res) => {
+  const ok = twofactor.revokeDevice(req.user, req.params.id);
+  if (!ok) return res.status(404).json({ error: 'That browser is not on the list.' });
+  db.save();
+  activity.log(req.user.id, { type: 'security', title: 'Remembered browser removed', detail: 'That browser will need a code next time it signs in.' });
+  audit.fromReq(req, 'auth.device.revoked', { targetType: 'device', targetId: req.params.id, targetLabel: 'Remembered browser', detail: 'Revoked by the account owner' });
+  res.json({ ok: true, twoFactor: twofactor.status(req.user) });
+});
+
+// "Sign out everywhere else" — kills every stored session except this one.
+app.post('/api/account/sessions/signout', requireAuth, securityLimiter, (req, res) => {
+  const n = sessionStore.destroyForUser(req.user.id, req.sessionID);
+  activity.log(req.user.id, { type: 'security', title: 'Signed out everywhere else', detail: `${n} other session(s) ended.` });
+  audit.fromReq(req, 'auth.logout', { targetType: 'user', targetId: req.user.id, targetLabel: req.user.username, detail: `${n} other session(s) ended` });
+  res.json({ ok: true, signedOut: n });
+});
+
+// Download everything the platform holds about this account.
+app.get('/api/account/export', requireAuth, securityLimiter, (req, res) => {
+  const { filename, document } = accountdata.exportFor(req.user);
+  activity.log(req.user.id, { type: 'account', title: 'Data export downloaded', detail: 'A copy of your account data was generated.' });
+  audit.fromReq(req, 'user.export', { targetType: 'user', targetId: req.user.id, targetLabel: req.user.username, detail: 'Account data exported as JSON' });
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(JSON.stringify(document, null, 2));
+});
+
+// Deletion: a request starts a grace period, not a delete. The account keeps
+// working until the countdown ends, and any device can cancel it.
+app.post('/api/account/delete', requireAuth, securityLimiter, (req, res) => {
+  const body = req.body || {};
+  if (!body.password || !bcrypt.compareSync(String(body.password), req.user.passwordHash)) {
+    return res.status(401).json({ error: 'Your password is wrong.' });
+  }
+  if (twofactor.isEnabled(req.user)) {
+    const check = twofactor.verify(req.user, body.code);
+    if (!check.ok) return res.status(401).json({ error: check.error || 'Enter the code from your authenticator app.', code: check.code });
+  }
+  if (body.confirm !== req.user.username) {
+    return res.status(400).json({ error: `Type your username (${req.user.username}) to confirm.` });
+  }
+  const r = accountdata.requestDeletion(req.user, { reason: body.reason });
+  activity.log(req.user.id, { type: 'account', title: 'Account deletion requested', detail: `Everything is removed on ${new Date(r.purgeAt).toUTCString()} unless you cancel.` });
+  audit.fromReq(req, 'user.delete.requested', { targetType: 'user', targetId: req.user.id, targetLabel: req.user.username, detail: `Grace period ends ${new Date(r.purgeAt).toISOString()}`, meta: { reason: body.reason || null } });
+  res.json({ ok: true, purgeAt: r.purgeAt, days: r.days });
+});
+
+app.post('/api/account/delete/cancel', requireAuth, (req, res) => {
+  const had = accountdata.cancelDeletion(req.user);
+  if (had) {
+    activity.log(req.user.id, { type: 'account', title: 'Account deletion cancelled', detail: 'Your account will stay online.' });
+    audit.fromReq(req, 'user.delete.cancelled', { targetType: 'user', targetId: req.user.id, targetLabel: req.user.username, detail: 'Deletion cancelled by the owner' });
+  }
+  res.json({ ok: true, cancelled: had });
 });
 
 // PAID feature "Crash alerts": a webhook that is told when a bot goes down / comes back.
@@ -530,12 +789,14 @@ app.post('/api/account/keys', requireAuth, (req, res) => {
   const { name, scope, expiresInDays, allowedIps } = req.body || {};
   const r = apikeys.create(req.user, { name, scope, expiresInDays, allowedIps });
   if (r.error) return res.status(r.code || 400).json({ error: r.error });
+  audit.fromReq(req, 'key.create', { targetType: 'apikey', targetId: r.record && r.record.id, targetLabel: (r.record && r.record.name) || name || 'API key', detail: `Scope ${(r.record && r.record.scope) || scope || 'read'}` });
   // the full key is returned exactly once
   res.json({ ok: true, key: r.key, record: r.record });
 });
 
 app.delete('/api/account/keys/:id', requireAuth, (req, res) => {
   if (!apikeys.revoke(req.user, req.params.id)) return res.status(404).json({ error: 'Key not found' });
+  audit.fromReq(req, 'key.revoke', { targetType: 'apikey', targetId: req.params.id, targetLabel: 'API key', detail: 'Key revoked' });
   res.json({ ok: true });
 });
 
@@ -1070,6 +1331,7 @@ app.post('/api/admin/payment-requests/:id/approve', requireAdmin, (req, res) => 
   x.decidedAt = Date.now();
   notifyUser(u.id, `Payment confirmed (${x.currency} ${x.amount}, ref ${x.reference}). Activated: ${what}. Thank you!`);
   activity.log(u.id, { type: 'billing', title: 'Payment approved', detail: `${x.itemName || x.item} - ${x.currency} ${x.amount}. Activated: ${what}.`, meta: { item: x.item, amount: x.amount, currency: x.currency } });
+  audit.fromReq(req, 'admin.payment.approve', { targetType: 'user', targetId: u.id, targetLabel: u.username, detail: `Approved ${x.itemName || x.item} (${x.currency} ${x.amount}, ref ${x.reference}) - ${what}`, meta: { item: x.item, amount: x.amount, currency: x.currency } });
   db.save();
   if (u.email) {
     mailer.sendTemplate('receipt', u.email, {
@@ -1093,6 +1355,7 @@ app.post('/api/admin/payment-requests/:id/reject', requireAdmin, (req, res) => {
   x.reason = reason;
   notifyUser(x.userId, `We could not confirm your payment (${x.currency} ${x.amount}, ref ${x.reference}).${reason ? ' Reason: ' + reason : ''} Reply here if you need help.`);
   activity.log(x.userId, { type: 'billing', title: 'Payment rejected', detail: `${x.itemName || x.item} - ${x.currency} ${x.amount}.${reason ? ' Reason: ' + reason : ''}` });
+  audit.fromReq(req, 'admin.payment.reject', { targetType: 'user', targetId: x.userId, detail: `Rejected ${x.itemName || x.item} (${x.currency} ${x.amount}, ref ${x.reference})${reason ? ' - ' + reason : ''}`, meta: { item: x.item, amount: x.amount } });
   db.save();
   res.json({ ok: true, payment: paymentView(x) });
 });
@@ -1270,6 +1533,9 @@ function logScrubber(bot) {
 
 app.post('/api/bots', requireAuth, (req, res) => {
   const r = createBotFor(req.user, req.body || {});
+  if (r.code === 200 && r.body && r.body.bot) {
+    audit.fromReq(req, 'bot.create', { targetType: 'bot', targetId: r.body.bot.id, targetLabel: r.body.bot.name, detail: 'Bot created' });
+  }
   res.status(r.code).json(r.body);
 });
 
@@ -1523,7 +1789,9 @@ app.patch('/api/bots/:id', requireAuth, (req, res) => {
 app.delete('/api/bots/:id', requireAuth, (req, res) => {
   const bot = ownBot(req, res, 'owner');
   if (!bot) return;
+  const name = bot.name;
   const r = deleteBotFor(bot);
+  if (r.code === 200) audit.fromReq(req, 'bot.delete', { targetType: 'bot', targetId: bot.id, targetLabel: name, detail: 'Bot and its session folder removed' });
   res.status(r.code).json(r.body);
 });
 
@@ -1573,6 +1841,7 @@ app.post('/api/bots/:id/start', requireAuth, (req, res) => {
   const bot = ownBot(req, res);
   if (!bot) return;
   const r = startBotFor(bot, req.user);
+  if (r.code === 200) audit.fromReq(req, 'bot.start', { targetType: 'bot', targetId: bot.id, targetLabel: bot.name, detail: 'Bot started' });
   res.status(r.code).json(r.body);
 });
 
@@ -1580,6 +1849,7 @@ app.post('/api/bots/:id/stop', requireAuth, (req, res) => {
   const bot = ownBot(req, res);
   if (!bot) return;
   const r = stopBotFor(bot);
+  if (r.code === 200) audit.fromReq(req, 'bot.stop', { targetType: 'bot', targetId: bot.id, targetLabel: bot.name, detail: 'Bot stopped' });
   res.status(r.code).json(r.body);
 });
 
@@ -1623,6 +1893,75 @@ app.get('/api/bots/:id/logs/download', requireAuth, (req, res) => {
     'Cache-Control': 'no-store',
   });
   res.send(header.concat(body).join('\n') + '\n');
+});
+
+// ---------------------------------------------------------------- Ladybug Agent
+// A support assistant that knows the platform, bound to one bot (AGENT_BOT_ID).
+// It is not a general chatbot: every route below refuses any other bot id, so the
+// agent cannot be pointed at an account it was not linked to, and lib/ladybug-agent
+// only ever reads the linked bot's own facts.
+const agentLimiter = rateLimit({ windowMs: 60_000, max: 20, message: 'The assistant is getting a lot of questions. Give it a minute.' });
+
+function agentBot(req, res) {
+  const bot = ownBot(req, res);
+  if (!bot) return null;
+  if (!ladybugAgent.isLinked(bot.id)) {
+    res.status(404).json({
+      error: 'The Ladybug assistant is only available on the bot it is linked to',
+      linkedBotId: ladybugAgent.linkedBotId(),
+    });
+    return null;
+  }
+  return bot;
+}
+
+app.get('/api/bots/:id/agent', requireAuth, (req, res) => {
+  const bot = agentBot(req, res);
+  if (!bot) return;
+  res.json({
+    ...ladybugAgent.status(bot, req.user),
+    history: ladybugAgent.history(bot.id, req.user.id).map((m) => ({ role: m.role, text: m.text, at: m.at })),
+  });
+});
+
+app.post('/api/bots/:id/agent/chat', requireAuth, agentLimiter, async (req, res) => {
+  const bot = agentBot(req, res);
+  if (!bot) return;
+  const question = String((req.body && req.body.question) || '').slice(0, ladybugAgent.MAX_QUESTION);
+  if (!question.trim()) return res.status(400).json({ error: 'Ask a question first' });
+  try {
+    const out = await ladybugAgent.answer({
+      user: req.user,
+      bot,
+      question,
+      useAi: !(req.body && req.body.docsOnly),
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message || 'The assistant could not answer that' });
+  }
+});
+
+app.delete('/api/bots/:id/agent/history', requireAuth, (req, res) => {
+  const bot = agentBot(req, res);
+  if (!bot) return;
+  ladybugAgent.clearHistory(bot.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// Which bot the assistant is bound to, so the console can show or hide the button
+// without knowing the id in advance.
+app.get('/api/agent', requireAuth, (req, res) => {
+  const bot = ladybugAgent.linkedBot();
+  const mine = bot ? team.roleFor(bot, req.user) : null;
+  res.json({
+    linkedBotId: ladybugAgent.linkedBotId(),
+    exists: !!bot,
+    botName: bot ? bot.name : null,
+    accessible: !!mine,
+    configured: waAi.isConfigured(req.user.id),
+    suggestions: ladybugAgent.suggestions(),
+  });
 });
 
 app.delete('/api/bots/:id/logs', requireAuth, (req, res) => {
@@ -1722,7 +2061,6 @@ app.post('/api/bots/:id/web/contacts/remove', requireAuth, ownWeb('contactRemove
 app.get('/api/bots/:id/web/automation', requireAuth, ownWeb('automation'));
 app.post('/api/bots/:id/web/automation', requireAuth, ownWeb('automationSet'));
 // AI assistant: the provider key belongs to the account, so it is set once here, not per bot.
-const waAi = require('./lib/wa-ai');
 app.get('/api/ai/settings', requireAuth, (req, res) => res.json(waAi.settings(req.user.id)));
 app.get('/api/ai/personas', requireAuth, (req, res) => res.json({ personas: require('./lib/wa-personas').listPublic(), default: require('./lib/wa-personas').DEFAULT_ID }));
 app.post('/api/ai/settings', requireAuth, async (req, res) => {
@@ -2463,6 +2801,13 @@ app.patch('/api/admin/users/:id', requireAdmin, (req, res) => {
   }
   if (req.body.password) patch.passwordHash = bcrypt.hashSync(String(req.body.password), 10);
   db.updateUser(u.id, patch);
+  audit.fromReq(req, 'user.update', {
+    targetType: 'user',
+    targetId: u.id,
+    targetLabel: u.username,
+    detail: Object.keys(patch).length ? `Changed: ${Object.keys(patch).join(', ')}` : 'No changes',
+    meta: { plan: patch.plan || null, isAdmin: patch.isAdmin },
+  });
   res.json({ ok: true, user: publicUser(db.findUserById(u.id)) });
 });
 
@@ -2471,8 +2816,10 @@ app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
   if (!u) return res.status(404).json({ error: 'User not found' });
   if (u.id === req.user.id) return res.status(400).json({ error: 'You cannot delete your own admin account' });
   for (const b of db.botsForUser(u.id)) bots.stop(b.id);
+  const botCount = db.botsForUser(u.id).length;
   db.deleteUser(u.id);
   try { storage.removeAll(u.id); } catch (e) { console.error('[storage] cleanup failed:', e.message); }
+  audit.fromReq(req, 'user.delete', { targetType: 'user', targetId: u.id, targetLabel: u.username, detail: `Deleted by admin (${botCount} bot(s) stopped)`, meta: { bots: botCount } });
   res.json({ ok: true });
 });
 
@@ -2521,6 +2868,7 @@ app.post('/api/admin/installer/github', requireAdmin, async (req, res) => {
   try {
     const url = req.body && req.body.url ? String(req.body.url) : undefined;
     const r = await installer.installFromGitHub(url);
+    audit.fromReq(req, 'admin.installer', { targetType: 'platform', targetId: 'bot-code', targetLabel: 'Ladybug Mini', detail: `Installed from GitHub${url ? ' (' + url + ')' : ''}` });
     res.json({ ok: true, ...r, state: installer.getState() });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -2531,6 +2879,7 @@ app.post('/api/admin/installer/upload', requireAdmin, upload.single('file'), asy
   try {
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
     const r = await installer.installFromBuffer(req.file.buffer, req.file.originalname);
+    audit.fromReq(req, 'admin.installer', { targetType: 'platform', targetId: 'bot-code', targetLabel: 'Ladybug Mini', detail: `Uploaded ${req.file.originalname} (${Math.round(req.file.size / 1024)} KB)` });
     res.json({ ok: true, ...r, state: installer.getState() });
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -2565,6 +2914,25 @@ function driveSummary(user) {
     platform: user.isAdmin ? plat : { capacityBytes: plat.capacityBytes, usedBytes: plat.usedBytes, freeBytes: plat.freeBytes, limited: plat.limited, persistent: plat.persistent },
   };
 }
+
+// ---------------------------------------------------------------- audit trail (admin)
+// Who did what, from where. Filters: q, action (or a prefix such as auth.2fa),
+// group, actorId, from/to (epoch ms), limit, offset.
+app.get('/api/admin/audit', requireAdmin, (req, res) => {
+  res.json(audit.list(req.query));
+});
+
+app.get('/api/admin/audit/stats', requireAdmin, (req, res) => {
+  res.json(audit.stats());
+});
+
+app.get('/api/admin/audit.csv', requireAdmin, (req, res) => {
+  const result = audit.list({ ...req.query, limit: 500, offset: 0 });
+  audit.fromReq(req, 'user.export', { targetType: 'audit', targetId: 'csv', targetLabel: 'Audit log', detail: `Exported ${result.items.length} entries as CSV` });
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="ladybug-audit-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(audit.csv(result.items));
+});
 
 app.get('/api/storage', requireAuth, driveLimiter, (req, res) => {
   try {
@@ -2791,6 +3159,20 @@ setInterval(() => {
   try { uptime.tick(db.listBots(), (id) => bots.status(id).running, db); } catch (e) { console.error('[uptime]', e.message); }
   try { uptime.recordResources(db.listBots(), (id) => bots.status(id).resources); } catch (e) { console.error('[resources]', e.message); }
 }, 60 * 1000).unref();
+
+// Data rights: accounts whose deletion grace period has ended are removed for
+// real. Runs shortly after boot (so a restart cannot stall a countdown) and then
+// once an hour.
+function deletionSweep() {
+  try {
+    const done = accountdata.runDue();
+    if (done.length) console.log(`[accountdata] purged ${done.length} account(s) whose grace period ended`);
+  } catch (e) {
+    console.error('[accountdata] sweep failed:', e.message);
+  }
+}
+setTimeout(deletionSweep, 45 * 1000).unref();
+setInterval(deletionSweep, 60 * 60 * 1000).unref();
 
 // Sample CPU/memory of running bots every 15s
 setInterval(() => { try { bots.sampleResources(); } catch (e) { console.error('[metrics]', e.message); } }, 15 * 1000).unref();

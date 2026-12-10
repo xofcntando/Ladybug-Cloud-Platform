@@ -7,7 +7,7 @@
      abort the whole install (the old code used addAll(), which is all-or-nothing).
    - Every page module in public/js is listed below; keep this list in sync with index.html.
 */
-const VERSION = 'ladybug-v27';
+const VERSION = 'ladybug-v28';
 
 const SHELL = [
   '/',
@@ -34,6 +34,7 @@ const SHELL = [
   '/js/appplus.js',
   '/js/activity.js',
   '/js/palette.js',
+  '/js/lb-security.js',
   // WhatsApp web console modules
   '/js/wa-extras.js',
   '/js/wa-accounts.js',
@@ -54,6 +55,7 @@ const SHELL = [
   '/js/wa-ai.js',
   '/js/wa-flows.js',
   '/js/wa-ratings.js',
+  '/js/wa-agent.js',
   '/js/wa-brain.js',
   '/js/wa-plans.js',
   '/js/lb-hub.js',

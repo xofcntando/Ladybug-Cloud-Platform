@@ -260,7 +260,18 @@ const routes = {
   '/feedback': renderFeedback,
   '/parental': renderParental,
   '/business': renderBusiness,
+  '/security': renderSecurity,
 };
+
+// Account security, audit trail and data rights live in lb-security.js.
+function renderSecurity() {
+  if (!state.user) return (location.hash = '#/login');
+  if (!window.LBSEC || !window.LBSEC.render) {
+    $('#view').innerHTML = '<div class="app"><div class="wrap"><div class="empty">Security page is still loading. Refresh the page.</div></div></div>';
+    return;
+  }
+  return window.LBSEC.render();
+}
 
 // Business profile, feature requests and app rating live in lb-hub.js.
 function renderParental() {
@@ -337,6 +348,7 @@ function renderNav() {
       <a href="#/support" class="nav-link hide-sm">Contact admin</a>
       <a href="#/feedback" class="nav-link hide-sm">Feedback</a>
       <a href="#/settings" class="nav-link hide-sm">Settings</a>
+      <a href="#/security" class="nav-link hide-sm">Security</a>
       <a href="#/developers" class="nav-link hide-sm">Developers</a>
       <a href="#/status" class="nav-link hide-sm">Status</a>
       ${state.user.isAdmin ? '<a href="#/admin" class="nav-link hide-sm">Admin</a>' : ''}
@@ -985,7 +997,11 @@ function bindAuth(mode) {
       const fd = new FormData(form);
       const body = Object.fromEntries(fd.entries());
       if (mode === 'register' && savedRef()) body.ref = savedRef();
-      await api(`/api/auth/${mode}`, { method: 'POST', body });
+      const r = await api(`/api/auth/${mode}`, { method: 'POST', body });
+      if (mode === 'login' && r && r.twoFactorRequired) {
+        renderTwoFactorStep(r);
+        return;
+      }
       if (mode === 'register') { try { localStorage.removeItem('lb_ref'); } catch (e) { /* ignore */ } }
       toast(mode === 'login' ? 'Welcome back!' : 'Account created!');
       location.hash = '#/dashboard';
@@ -994,6 +1010,63 @@ function bindAuth(mode) {
       err.className = 'alert alert-error show';
       btn.disabled = false;
       btn.textContent = mode === 'login' ? 'Log in' : 'Create account';
+    }
+  };
+}
+
+/**
+ * Second step of the sign-in when two-factor authentication is on. The server
+ * hands back a short-lived signed challenge; we keep it in a closure so it is
+ * never written to storage, and post it with the six-digit (or backup) code.
+ */
+function renderTwoFactorStep(r) {
+  const card = document.querySelector('.auth-card');
+  if (!card) return;
+  card.innerHTML = `
+    <img src="/img/logo.png" alt="Ladybug" />
+    <h2>Two-step verification</h2>
+    <p class="sub">Enter the 6-digit code from your authenticator app, or one of your backup codes.</p>
+    <div class="alert alert-error" id="err"></div>
+    <form id="otpForm">
+      <div class="field">
+        <label for="f-otp">Verification code</label>
+        <input class="input otp-input" id="f-otp" name="code" inputmode="numeric" autocomplete="one-time-code"
+               autofocus required placeholder="123456" maxlength="14" />
+      </div>
+      <label class="terms-check"><input type="checkbox" id="f-trust" value="1" /> <span>Remember this browser for 30 days</span></label>
+      <button class="btn btn-primary btn-block btn-lg" type="submit" style="margin-top:6px">Verify and log in</button>
+    </form>
+    <p style="text-align:center;margin:18px 0 0;font-size:13px;color:var(--muted)">
+      Lost your device? Use a backup code, or <a href="#/support" style="text-decoration:underline">contact the admin</a>.
+    </p>`;
+
+  const form = $('#otpForm');
+  const err = $('#err');
+  const btn = form.querySelector('button');
+  const input = $('#f-otp');
+  if (input) input.focus();
+
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    err.className = 'alert alert-error';
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span> Checking...';
+    try {
+      const body = {
+        challenge: r.challenge,
+        code: String(input.value || '').trim(),
+        remember: $('#f-trust') && $('#f-trust').checked ? 1 : 0,
+      };
+      await api('/api/auth/login/2fa', { method: 'POST', body });
+      toast('Welcome back!');
+      location.hash = '#/dashboard';
+    } catch (ex) {
+      err.textContent = ex.message;
+      err.className = 'alert alert-error show';
+      btn.disabled = false;
+      btn.textContent = 'Verify and log in';
+      input.value = '';
+      input.focus();
     }
   };
 }
@@ -2420,7 +2493,7 @@ async function renderWebConsole() {
     catch (e) { console.error('[wa-rich]', e); }
   }
   { const ctx = { S, base, bot, api, toast, esc, dialog, popMenu, openChat, loadChats, paintList, paintTop, avatarHtml, hhmm, paintThread, setReply, $ };
-    for (const k of ['WALBL', 'WAGAL', 'WACON', 'WAGRP', 'WUNDO', 'WRADAR', 'WASTAT', 'WACHAN', 'WAAUTO', 'WADIG', 'WACRM', 'WATR', 'WAPRO', 'WAAI', 'WAFLOW', 'WABRAIN', 'WAPAUSE', 'WARATE']) { if (window[k]) { try { window[k].init(ctx); } catch (e) { console.error('[' + k + ']', e); } } } }
+    for (const k of ['WALBL', 'WAGAL', 'WACON', 'WAGRP', 'WUNDO', 'WRADAR', 'WASTAT', 'WACHAN', 'WAAUTO', 'WADIG', 'WACRM', 'WATR', 'WAPRO', 'WAAI', 'WAFLOW', 'WABRAIN', 'WAPAUSE', 'WARATE', 'WAAGENT']) { if (window[k]) { try { window[k].init(ctx); } catch (e) { console.error('[' + k + ']', e); } } } }
   if (window.WAACC) {
     try { WAACC.init({ bot, api, toast, esc, dialog }); }
     catch (e) { console.error('[wa-accounts]', e); }
@@ -2452,6 +2525,7 @@ async function renderWebConsole() {
     brain: () => window.WABRAIN && WABRAIN.open(),
     pause: () => window.WAPAUSE && WAPAUSE.open(),
     ratings: () => window.WARATE && WARATE.open(),
+    agent: () => window.WAAGENT && WAAGENT.open(),
     appearance: () => window.WAX && WAX.openAppearance(),
     accounts: () => window.WAACC && WAACC.open(),
     snippets: () => window.LBSNIPS && LBSNIPS.manage(),
@@ -3358,6 +3432,7 @@ const ADMIN_GROUPS = [
   { id: 'bots', icon: '🤖', label: 'Bots', tabs: [['bots', 'All bots'], ['installer', 'Bot installer']] },
   { id: 'money', icon: '💳', label: 'Money', tabs: [['payments', 'Payments']] },
   { id: 'feedback', icon: '💡', label: 'Feedback', tabs: [['features', 'Feature requests'], ['ratings', 'App ratings']] },
+  { id: 'security', icon: '🛡', label: 'Security', tabs: [['audit', 'Audit log']] },
 ];
 
 function adminBadge(tab) {
@@ -3432,6 +3507,137 @@ function adminTabs() {
   if (state.adminTab === 'profiles') adminProfiles(body);
   if (state.adminTab === 'features') adminFeatures(body);
   if (state.adminTab === 'ratings') adminRatings(body);
+  if (state.adminTab === 'audit') adminAudit(body);
+}
+
+/* ---------------------------------------------------------------- admin audit log */
+const auditUI = { q: '', action: '', group: '', from: '', to: '', limit: 50, offset: 0 };
+
+function auditWhen(at) {
+  if (!at) return '-';
+  const d = new Date(at);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function auditQuery(extra) {
+  const qs = new URLSearchParams();
+  if (auditUI.q) qs.set('q', auditUI.q);
+  if (auditUI.action) qs.set('action', auditUI.action);
+  if (auditUI.group) qs.set('group', auditUI.group);
+  if (auditUI.from) qs.set('from', String(new Date(auditUI.from + 'T00:00:00').getTime()));
+  if (auditUI.to) qs.set('to', String(new Date(auditUI.to + 'T23:59:59').getTime()));
+  qs.set('limit', String(auditUI.limit));
+  qs.set('offset', String(auditUI.offset));
+  if (extra) Object.entries(extra).forEach(([k, v]) => qs.set(k, v));
+  return qs.toString();
+}
+
+/**
+ * Admin -> Security -> Audit log. Every privileged action on the platform lands
+ * here: sign-ins, password changes, 2FA events, bot and key changes, payments,
+ * admin edits and account deletions. Filter, page through, or download as CSV.
+ */
+async function adminAudit(el) {
+  el.innerHTML = '<div class="empty">Loading audit log...</div>';
+  let data;
+  let stats;
+  try {
+    data = await api('/api/admin/audit?' + auditQuery());
+    stats = await api('/api/admin/audit/stats');
+  } catch (e) {
+    el.innerHTML = `<div class="alert alert-error show">${esc(e.message)}</div>`;
+    return;
+  }
+
+  const groups = data.groups || [];
+  const actions = (data.actions || []).filter((a) => !auditUI.group || a.group === auditUI.group);
+  const page = Math.floor(auditUI.offset / auditUI.limit) + 1;
+  const pages = Math.max(1, Math.ceil(data.total / auditUI.limit));
+
+  el.innerHTML = `
+    <div class="stats-row">
+      <div class="stat"><div class="k">Entries kept</div><div class="v">${stats.total}<span style="font-size:14px;color:var(--muted);font-weight:500"> of ${stats.cap}</span></div></div>
+      <div class="stat"><div class="k">Last 24 hours</div><div class="v">${stats.last24}</div></div>
+      <div class="stat"><div class="k">Security events</div><div class="v" style="color:var(--warn)">${stats.security}</div></div>
+      <div class="stat"><div class="k">Matching filter</div><div class="v">${data.total}</div></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="app-head" style="margin-bottom:10px">
+        <div><h3 style="margin:0">Audit log</h3><p class="hint" style="margin:2px 0 0">Append-only record of who did what, when and from where.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sm" id="auditRefresh">Refresh</button>
+          <button class="btn btn-sm btn-primary" id="auditCsv">Download CSV</button>
+        </div>
+      </div>
+
+      <div class="audit-filters">
+        <input class="input grow" id="auditQ" placeholder="Search actor, target, detail, IP..." value="${esc(auditUI.q)}" />
+        <select class="input" id="auditGroup">
+          <option value="">All groups</option>
+          ${groups.map((g) => `<option value="${esc(g)}"${auditUI.group === g ? ' selected' : ''}>${esc(g)}</option>`).join('')}
+        </select>
+        <select class="input" id="auditAction">
+          <option value="">All actions</option>
+          ${actions.map((a) => `<option value="${esc(a.id)}"${auditUI.action === a.id ? ' selected' : ''}>${esc(a.label)}</option>`).join('')}
+        </select>
+        <input class="input" id="auditFrom" type="date" value="${esc(auditUI.from)}" title="From date" />
+        <input class="input" id="auditTo" type="date" value="${esc(auditUI.to)}" title="To date" />
+        <button class="btn btn-sm btn-ghost" id="auditClear">Clear</button>
+      </div>
+
+      ${data.items.length ? `
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>When</th><th>Action</th><th>Actor</th><th>Target</th><th>Detail</th><th>IP</th></tr></thead>
+          <tbody>
+            ${data.items.map((r) => `
+              <tr>
+                <td class="mono" style="white-space:nowrap" title="${esc(auditWhen(r.at))}">${esc(auditWhen(r.at))}</td>
+                <td><span class="audit-act" data-g="${esc((r.action || '').split('.')[0])}">${esc(r.actionLabel || r.action)}</span></td>
+                <td>${r.actor ? `<b>${esc(r.actor)}</b>` : '<span class="muted">system</span>'}</td>
+                <td>${r.targetLabel ? esc(r.targetLabel) : r.targetType ? `<span class="muted">${esc(r.targetType)}</span>` : '-'}</td>
+                <td class="audit-detail">${esc(r.detail || '')}</td>
+                <td class="mono">${esc(r.ip || '-')}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="audit-pager">
+        <span>Page ${page} of ${pages} - ${data.total} entries</span>
+        <button class="btn btn-sm" id="auditPrev"${auditUI.offset <= 0 ? ' disabled' : ''}>Previous</button>
+        <button class="btn btn-sm" id="auditNext"${auditUI.offset + auditUI.limit >= data.total ? ' disabled' : ''}>Next</button>
+      </div>` : '<div class="empty">No audit entries match those filters.</div>'}
+    </div>
+
+    ${stats.top && stats.top.length ? `
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin:0 0 10px">Most frequent actions</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Action</th><th>Count</th></tr></thead>
+        <tbody>${stats.top.map((t) => `<tr><td>${esc(t.label)}</td><td class="mono">${t.count}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>` : ''}`;
+
+  const repaint = () => adminAudit(el);
+  const q = $('#auditQ');
+  const apply = () => { auditUI.q = q.value.trim(); auditUI.offset = 0; repaint(); };
+  let debounce = null;
+  q.oninput = () => { clearTimeout(debounce); debounce = setTimeout(apply, 350); };
+  q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(debounce); apply(); } };
+
+  $('#auditGroup').onchange = (e) => { auditUI.group = e.target.value; auditUI.action = ''; auditUI.offset = 0; repaint(); };
+  $('#auditAction').onchange = (e) => { auditUI.action = e.target.value; auditUI.offset = 0; repaint(); };
+  $('#auditFrom').onchange = (e) => { auditUI.from = e.target.value; auditUI.offset = 0; repaint(); };
+  $('#auditTo').onchange = (e) => { auditUI.to = e.target.value; auditUI.offset = 0; repaint(); };
+  $('#auditClear').onclick = () => { auditUI.q = ''; auditUI.action = ''; auditUI.group = ''; auditUI.from = ''; auditUI.to = ''; auditUI.offset = 0; repaint(); };
+  $('#auditRefresh').onclick = repaint;
+  $('#auditCsv').onclick = () => { window.location.href = '/api/admin/audit.csv?' + auditQuery({ limit: 500, offset: 0 }); };
+  const prev = $('#auditPrev');
+  if (prev) prev.onclick = () => { auditUI.offset = Math.max(0, auditUI.offset - auditUI.limit); repaint(); };
+  const next = $('#auditNext');
+  if (next) next.onclick = () => { auditUI.offset += auditUI.limit; repaint(); };
 }
 
 async function adminOverview(el) {

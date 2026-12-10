@@ -36,6 +36,7 @@
       { tool: 'commands', icon: '🛠', label: 'Custom commands', note: 'Your own bot commands' },
     ] },
     { id: 'ai', title: 'AI & language', icon: '✨', items: [
+      { tool: 'agent', icon: '🐞', label: 'Ladybug assistant', note: 'Ask about the platform' },
       { tool: 'ai', icon: '✨', label: 'AI assistant', note: 'Replies, summaries, voice notes' },
       { tool: 'translate', icon: '🌍', label: 'Auto-translate', note: 'Read chats in your language' },
       { tool: 'digest', icon: '📝', label: 'Chat digest', note: 'Summarise a conversation' },

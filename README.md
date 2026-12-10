@@ -23,6 +23,35 @@ Built by **Ntandomods** · Deployable on **Render** in one click.
 
 ---
 
+## 🐞 Ladybug Agent — the platform assistant, bound to one bot
+
+The console ships with a built-in assistant that answers questions about Ladybug itself — plans, coins, sessions, the console tools, Ladybug Brain, flows, the public API, security and billing. It is **hard-wired to a single bot** and refuses every other one, so a shared link can never be used to inspect someone else's account.
+
+| Rule | Behaviour |
+| --- | --- |
+| **One bot only** | The id lives in `AGENT_BOT_ID` (default `db4ca5cb354a0d93ef`). Any other bot gets `404` from the API and the rail button never appears in the console. |
+| **Narrow context** | It reads only that bot's own record — name, status, uptime, restart policy, team role, plan and usage meters. Never message bodies, never other bots, never session IDs. |
+| **Works without an AI key** | 38 curated knowledge entries plus 156 heading-split chunks from the markdown guides, scored by keyword overlap with synonym expansion. Answers are labelled as documentation answers when no provider is configured. |
+| **Bring your own key** | If the user has an OpenAI-compatible key saved (see `AI_AND_FLOWS.md`), the retrieved passages are passed to the model as grounding context. Provider failures fall back to the offline answer instead of erroring. |
+
+Ask it things like *"What is my bot doing right now?"*, *"Which plan should I be on?"*, *"How do I turn on 2FA?"* or *"How do I get an API key?"* — the four suggested prompts in the panel. The full write-up, including the API table and a `curl` example, is in **[LADYBUG_AGENT.md](LADYBUG_AGENT.md)**.
+
+---
+
+## 🛡 Ladybug Shield — two-factor, audit trail and data rights
+
+A security pack that hardens every account on the platform.
+
+**Two-factor authentication** is a dependency-free RFC 6238 TOTP implementation — no `speakeasy`, no native builds, nothing to compile on Render. Enrolment shows a base32 key and an `otpauth://` URI for any authenticator app, then hands back ten single-use backup codes. Sign-in becomes two-step: the password check returns a short-lived signed challenge, and the code step accepts either a TOTP or a backup code. Five wrong codes lock the code step for fifteen minutes. A "trust this device" token can skip the code step for a set period, and every trusted device is listed and revocable from `#/security`.
+
+**The audit trail** is an append-only log capped at 5,000 entries, recording sign-ins, 2FA changes, bot lifecycle, plan and billing changes, API key edits, team changes and data exports across roughly 33 action types. Free-text is scrubbed before it is stored: passwords, tokens, API keys and `sk-...` strings are replaced with `***`, and credential-shaped metadata keys are stored as `***` without ever being inspected. The admin panel gets a filterable, paginated view with per-action statistics, and CSV export quotes every cell that needs it and defuses spreadsheet formula injection.
+
+**Data rights** gives each user a one-click JSON export of their account, bots, messages, payments and snippets, and a self-service deletion request with a seven-day grace period. Deletion can be cancelled at any point before the purge date; a hourly sweep does the actual purge.
+
+Everything is documented in **[SECURITY_AND_AUDIT.md](SECURITY_AND_AUDIT.md)**.
+
+---
+
 ## 🧠 Ladybug Brain, ✨ AI assistant & 🧭 Chatbot flows (WhatsApp console)
 
 Five newer tools in the WhatsApp Web console:

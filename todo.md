@@ -1,57 +1,61 @@
-# `.weekly` — one song a week, out of the box
+# Ladybug Shield — account security, audit trail & data rights
 
-## Catalog & rotation (`lib/bot-shims/weeklySongs.js` → mirror to `bots/ladybug/utils/`)
-- [x] Eight categories with a dozen real recordings each: love, Zimbabwe, gospel, amapiano, afrobeats, reggae, hip-hop, oldies
-- [x] One line per song saying why it is worth four minutes
-- [x] ISO-week rotation: same song all week, moves on every Monday, survives restarts
-- [x] Default category rotates weekly; per-category offset so the lists do not turn over together
-- [x] Category aliases and unique prefixes (`love`, `zimba`, `amap`, `r&b`, `zimbabwe`)
+## 1. Two-factor authentication (TOTP)
+- [x] `lib/twofactor.js`: base32, RFC 6238 TOTP, ±1 step window, replay guard
+- [x] Backup codes (10, hashed, single use), regenerate flow
+- [x] Trusted devices ("remember this browser", 30 days, revocable)
+- [x] Signed login challenge tokens (10 min, single use)
+- [x] Routes: status / setup / enable / disable / backup-codes / devices / login step 2
+- [x] Login flow returns `twoFactorRequired` instead of a session when enabled
 
-## The card
-- [x] Title, artist, year, category, reason, YouTube + Spotify search links
-- [x] Points at `.song <title>` for the audio instead of depending on the download APIs
-- [x] Fits one WhatsApp message, never prints `undefined`
+## 2. Audit trail
+- [x] `lib/audit.js`: capped log, filters, CSV, stats, `fromReq()` helper
+- [x] Record admin + security events (users, payments, installer, keys, logins, 2FA, deletion)
+- [x] `GET /api/admin/audit`, `/api/admin/audit.csv`, `/api/admin/audit/stats`
+- [x] Admin → Security → Audit log tab with search, filters, pagination, CSV
 
-## Weekly delivery
-- [x] `weekly-songs.json` in the bot data folder: subscribers + per-week sent marks, capped, written through a temp file
-- [x] `due()` / `markSent()` so a restart cannot double-post
-- [x] `deliver()` sends one pick per pass, survives a broken chat, reports failures
-- [x] `start()` timer from `index.js` on `connection.open`, checks every 20 min, only acts while the socket is open, unref'd
-- [x] Group switches need an admin or the owner
+## 3. Data rights (export & deletion)
+- [x] `lib/accountdata.js`: full JSON export with every secret stripped
+- [x] Deletion request with 7-day grace, cancel, purge on boot + daily sweep
+- [x] `GET /api/account/export`, `POST /api/account/delete`, `POST /api/account/delete/cancel`
 
-## Command (`commands/general/weekly.js`)
-- [x] `.weekly`, `.weekly <category>`, `.weekly next`, `.weekly all`
-- [x] `.weekly on` / `.weekly off`
-- [x] `.weekly status` / `.weekly send` (owner)
-- [x] Themed replies, category menu, helpful error for an unknown category
+## 4. Frontend
+- [x] `public/js/lb-security.js` → `#/security` page (2FA, devices, export, delete)
+- [x] Two-factor step on the login form (code + remember device)
+- [x] Nav link, admin tab wiring, index.html script tag
 
-## Installer
-- [x] `ensureWeeklySongs()` copies the shim into every bot and re-applies the `index.js` hook after an upstream download
+## 5. Tests, docs, ship
+- [x] `test/security-audit.test.js` (TOTP vectors, backup codes, challenges, devices, audit, export, deletion) — 132 passed, 0 failed
+- [x] Wire into `npm test`, run the whole suite green
+- [x] `SECURITY_AND_AUDIT.md` + README section + sw.js bump
+- [ ] Commit, then push to the new git remote with the token the user provides
 
-## Docs, tests, ship
-- [x] `test/weekly-songs.test.js` (573 assertions) wired into `npm test`
-- [x] BOT_COMMANDS.md section + README bullet
-- [x] `npm test` green, module mirrored byte-identically, committed and pushed to `main`
+---
 
-# Request C — "Add platform features" (options 1 & 3)
+# Ladybug Agent — platform assistant bound to one bot
 
-## Monetization
-- [x] `lib/plans.js` — Free / Starter / Pro / Studio tiers, env-tunable prices and caps
-- [x] Enforced limits: bots, messages, AI replies, history days, API access
-- [x] `lib/usage.js` — per-user per-month metering, soft limits, 6-month trend, pruning
-- [x] Invoices/receipts from `db.payments` with `LB-YYYYMM-XXXX` numbers
-- [x] Trial + grace periods, plan stacking on renewal, `$1` extra slots still work
-- [x] `/api/plans`, `/api/billing/usage`, `/api/billing/invoices[/:id]`, `/api/billing/plan`
+## 6. Backend
+- [x] `lib/ladybug-agent.js` with `LINKED_BOT_ID` (env `AGENT_BOT_ID`, default `db4ca5cb354a0d93ef`)
+- [x] `isLinked()` / `linkedBot()` and a 403 inside `answer()` for any other bot
+- [x] Curated knowledge base: 38 entries (plans, coins, sessions, console, Brain, flows, API, security, billing)
+- [x] Doc retrieval: 15 markdown guides split by heading into ~156 chunks, cached
+- [x] Token scoring with synonym expansion, stopwords, heading-match filter, dedupe
+- [x] `botContext()` — narrow, scoped facts only; no message bodies, no other bots, no session IDs
+- [x] Per-user history bucket (`db.data.agent`), 40-turn cap, 8 turns sent to the model
+- [x] Offline answer path + optional bring-your-own-key provider with graceful fallback
+- [x] Routes: `GET /api/bots/:id/agent`, `POST /api/bots/:id/agent/chat`, `DELETE .../history`, `GET /api/agent`
+- [x] `agentBot()` guard → 404 for any bot that is not the linked one; 20 req/min rate limit
 
-## Dashboard & console UX
-- [x] `#/plans` screen: plan cards, usage meters, trend chart, receipts
-- [x] Plan strip + meters on the dashboard
-- [x] Saved replies with variables, search and usage counters (`lib/snippets.js`)
-- [x] Bulk start / stop / restart for owned bots (`POST /api/bots/bulk`)
-- [x] Visual custom-command builder (text / image / webhook) per bot
-- [x] Command builder modal widened to 940px for the two-column layout
+## 7. Frontend
+- [x] `public/js/wa-agent.js` → `window.WAAGENT` console panel (open/close/send/isLinked)
+- [x] `wa-agent.js` script tag in `index.html`, module init loop, `TOOL.agent` map entry
+- [x] Rail button in `wa-features.js` and launcher tile in `appmode.js`
+- [x] Styles in `style.css` (panel, bubbles, typing dots, chips, light theme, mobile)
+- [x] Panel hidden on every bot except the linked one; `pwa-install` pill suppressed while open
 
-## Docs, tests, ship
-- [x] `test/plans-usage.test.js` (181 assertions) wired into `npm test`
-- [x] README + FEATURES_SITE_WIDE.md sections, service worker bumped to v15
-- [x] Full `npm test` green, committed and pushed to `main`
+## 8. Tests, docs, ship
+- [x] `test/agent-smoke.js` — 20 passed, 0 failed
+- [x] `test/app-shell.test.js` updated (28 console tools, `WAAGENT` module)
+- [x] `test/seed-ui.js` demo dataset for browser verification
+- [x] `LADYBUG_AGENT.md` + README section + sw.js bump (v28, precaches `wa-agent.js`, `lb-security.js`)
+- [ ] Commit, then push to the new git remote with the token the user provides
