@@ -32,4 +32,4 @@
 - [x] `BUSINESS_AGENT.md` + README section
 - [x] `test/app-shell.test.js`: 28 → 29 tools, `WABIZAGENT: 'wa-bizagent'` in the module map
 - [x] End-to-end against a real server: 402 gate → pitch → `#/pay?buy=bizagent` preselected → payment approved → pass active → first-time save → "Answering customers" → test box → pause/resume
-- [ ] Commit and push to `xofcntando/Ladybug-Cloud-Platform`
+- [x] Commit and push to `xofcntando/Ladybug-Cloud-Platform` (`3fb6dce`, main in sync)
