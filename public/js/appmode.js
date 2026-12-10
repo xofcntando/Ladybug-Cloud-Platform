@@ -155,6 +155,7 @@
     { cat: 'auto', icon: '📣', label: 'Broadcast', tool: 'broadcast', note: 'Message many chats at once' },
     { cat: 'auto', icon: '🛠', label: 'Custom commands', tool: 'commands', note: 'Your own bot commands' },
     { cat: 'ai', icon: '🐞', label: 'Ladybug assistant', tool: 'agent', note: 'Ask about the platform' },
+    { cat: 'ai', icon: '🏪', label: 'Business AI Agent', tool: 'bizagent', note: 'Answers your customers' },
     { cat: 'ai', icon: '✨', label: 'AI assistant', tool: 'ai', note: 'Replies, summaries, transcription' },
     { cat: 'ai', icon: '🌍', label: 'Auto-translate', tool: 'translate', note: 'Read chats in your language' },
     { cat: 'ai', icon: '📝', label: 'Chat Digest', tool: 'digest', note: 'Summarise a conversation' },

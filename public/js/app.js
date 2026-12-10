@@ -2493,7 +2493,7 @@ async function renderWebConsole() {
     catch (e) { console.error('[wa-rich]', e); }
   }
   { const ctx = { S, base, bot, api, toast, esc, dialog, popMenu, openChat, loadChats, paintList, paintTop, avatarHtml, hhmm, paintThread, setReply, $ };
-    for (const k of ['WALBL', 'WAGAL', 'WACON', 'WAGRP', 'WUNDO', 'WRADAR', 'WASTAT', 'WACHAN', 'WAAUTO', 'WADIG', 'WACRM', 'WATR', 'WAPRO', 'WAAI', 'WAFLOW', 'WABRAIN', 'WAPAUSE', 'WARATE', 'WAAGENT']) { if (window[k]) { try { window[k].init(ctx); } catch (e) { console.error('[' + k + ']', e); } } } }
+    for (const k of ['WALBL', 'WAGAL', 'WACON', 'WAGRP', 'WUNDO', 'WRADAR', 'WASTAT', 'WACHAN', 'WAAUTO', 'WADIG', 'WACRM', 'WATR', 'WAPRO', 'WAAI', 'WAFLOW', 'WABRAIN', 'WAPAUSE', 'WARATE', 'WAAGENT', 'WABIZAGENT']) { if (window[k]) { try { window[k].init(ctx); } catch (e) { console.error('[' + k + ']', e); } } } }
   if (window.WAACC) {
     try { WAACC.init({ bot, api, toast, esc, dialog }); }
     catch (e) { console.error('[wa-accounts]', e); }
@@ -2526,6 +2526,7 @@ async function renderWebConsole() {
     pause: () => window.WAPAUSE && WAPAUSE.open(),
     ratings: () => window.WARATE && WARATE.open(),
     agent: () => window.WAAGENT && WAAGENT.open(),
+    bizagent: () => window.WABIZAGENT && WABIZAGENT.open(),
     appearance: () => window.WAX && WAX.openAppearance(),
     accounts: () => window.WAACC && WAACC.open(),
     snippets: () => window.LBSNIPS && LBSNIPS.manage(),

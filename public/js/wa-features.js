@@ -37,6 +37,7 @@
     ] },
     { id: 'ai', title: 'AI & language', icon: '✨', items: [
       { tool: 'agent', icon: '🐞', label: 'Ladybug assistant', note: 'Ask about the platform' },
+  { tool: 'bizagent', icon: '🏪', label: 'Business AI Agent', note: 'Answers your customers' },
       { tool: 'ai', icon: '✨', label: 'AI assistant', note: 'Replies, summaries, voice notes' },
       { tool: 'translate', icon: '🌍', label: 'Auto-translate', note: 'Read chats in your language' },
       { tool: 'digest', icon: '📝', label: 'Chat digest', note: 'Summarise a conversation' },

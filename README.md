@@ -52,6 +52,22 @@ Everything is documented in **[SECURITY_AND_AUDIT.md](SECURITY_AND_AUDIT.md)**.
 
 ---
 
+## 🏪 Business AI Agent — $7 per 30 days, one bot
+
+A named assistant that answers your customers on one bot, from facts you type in. The owner fills a single form — business name, what they do, opening hours, location, phone, a few services with prices, a few questions they already know the answer to — and gives the agent a name. Pressing **Switch my agent on** is the whole setup: from that second the agent answers by itself.
+
+| | |
+| --- | --- |
+| **Price** | **$7 per 30 days**, covering **one bot** (`BIZAGENT_PRICE_USD` / `BIZAGENT_DAYS`) |
+| **Auto kick** | Saving the form sets `enabled` on the agent **and** switches on the bot's own auto-respond with a generated business brief — the owner never opens the automation screen |
+| **No AI key needed** | A deterministic rules engine answers hours, prices, location, contact, what-you-do, greetings, thanks, goodbyes, hand-offs and fuzzy-matched FAQs. An AI key is an optional upgrade, and the rules are the fallback if the provider fails |
+| **Never invents** | The brief and the AI system prompt both forbid inventing a price, an hour or a promise. When it does not know, it says so and offers a hand-off |
+| **Visible** | A **Test it** box that answers exactly as a customer would be answered, a transcript of the last 200 real answers, counters for replies / hand-offs / today, and an instant Pause |
+
+The panel lives at `#/web?bot=<id>&tool=bizagent` and is reachable from the rail button, the feature rail and the launcher tile. Without the pass it shows the pitch and a **Get the pass** button; every write route returns `402` with the price, like Parental Guide and Business Guard. Full details, the API table and the rules matrix are in **[BUSINESS_AGENT.md](BUSINESS_AGENT.md)**.
+
+---
+
 ## 🧠 Ladybug Brain, ✨ AI assistant & 🧭 Chatbot flows (WhatsApp console)
 
 Five newer tools in the WhatsApp Web console:

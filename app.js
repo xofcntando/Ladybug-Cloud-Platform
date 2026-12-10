@@ -200,6 +200,7 @@ function publicUser(u) {
     uptimeUntil: u.uptimeUntil || null,
     parentalUntil: u.parentalUntil || null,
     bizguardUntil: u.bizguardUntil || null,
+    bizagentUntil: u.bizagentUntil || null,
     apiUntil: u.apiUntil || null,
     twoFactorEnabled: twofactor.isEnabled(u),
     deletion: u.deletion ? { requestedAt: u.deletion.requestedAt, purgeAt: u.deletion.purgeAt, daysLeft: accountdata.daysLeft(u) } : null,
@@ -1235,7 +1236,7 @@ app.delete('/api/admin/messages/:userId', requireAdmin, (req, res) => {
 // ---------------------------------------------------------------- payment submissions
 // A user reports a transfer ("I paid"); the admin approves it in one click and the
 // plan is switched on automatically, instead of hand-editing the user row.
-const PAY_ITEMS = ['unlimited', 'autoclaim', 'slot', 'envvars', 'alerts', 'uptime', 'parental', 'bizguard', 'api', ...plans.PAID.filter((k) => k !== 'starter'), ...billing.cfg.packs.map((p) => p.key)];
+const PAY_ITEMS = ['unlimited', 'autoclaim', 'slot', 'envvars', 'alerts', 'uptime', 'parental', 'bizguard', 'bizagent', 'api', ...plans.PAID.filter((k) => k !== 'starter'), ...billing.cfg.packs.map((p) => p.key)];
 
 function paymentView(x) {
   const u = db.findUserById(x.userId);
@@ -1269,7 +1270,7 @@ function applyPurchase(u, item, qty) {
   if (billing.FEATURES[item]) {
     const days = billing.FEATURES[item].days();
     billing.grantFeature(u, item, days);
-    const label = { envvars: 'Custom bot settings', alerts: 'Crash alerts', uptime: 'Uptime history', parental: 'Parental Guide', bizguard: 'Business Guard', api: 'API Pass' }[item];
+    const label = { envvars: 'Custom bot settings', alerts: 'Crash alerts', uptime: 'Uptime history', parental: 'Parental Guide', bizguard: 'Business Guard', bizagent: 'Business AI Agent', api: 'API Pass' }[item];
     return `${label} for ${days} days`;
   }
   if (billing.packByKey(item)) {
@@ -2392,6 +2393,86 @@ const guardianBot = (req, res) => {
   return bot;
 };
 const pgErr = (res, e) => res.status(e && e.status ? e.status : 400).json({ error: e && e.message ? e.message : 'Request failed' });
+
+/* ---------------------------------------------------------------- Business AI Agent
+ * A $7 / 30-day pass per bot. The owner fills in the basics, names the agent, and it starts
+ * answering customers from that moment (see lib/bizagent.js and BUSINESS_AGENT.md).
+ */
+const bizagent = require('./lib/bizagent');
+
+const bizErr = (res, e) => res.status(e && e.status ? e.status : 400).json({ error: e && e.message ? e.message : 'Request failed' });
+
+// Everything the console needs to draw the panel: the pass, the agent (if any) and why not.
+app.get('/api/bots/:id/bizagent', requireAuth, (req, res) => {
+  const bot = ownBot(req, res);
+  if (!bot) return;
+  const why = bizagent.canStart(req.user);
+  res.json({
+    pass: bizagent.passFor(req.user),
+    needPass: !billing.featureActive(req.user, 'bizagent'),
+    canStart: !why,
+    reason: why,
+    agent: bizagent.view(bot.id),
+    transcript: bizagent.transcript(bot.id, { limit: 40 }),
+    tone: bizagent.TONES,
+    days: bizagent.DAY_NAMES,
+  });
+});
+
+// Set up (or re-save) the agent. This is the "auto kick": it is switched on here.
+app.post('/api/bots/:id/bizagent', requireAuth, (req, res) => {
+  const bot = ownBot(req, res, 'owner');
+  if (!bot) return;
+  const why = bizagent.canStart(req.user);
+  if (why) return res.status(402).json({ error: why, needPass: !billing.featureActive(req.user, 'bizagent'), pass: bizagent.passFor(req.user) });
+  try {
+    const r = bizagent.setup(req.user, bot, req.body || {});
+    res.json({ ok: true, agent: bizagent.view(bot.id), brief: bizagent.brief(r.cfg) });
+  } catch (e) { bizErr(res, e); }
+});
+
+// Change the facts later. Does not switch anything off.
+app.patch('/api/bots/:id/bizagent', requireAuth, (req, res) => {
+  const bot = ownBot(req, res, 'owner');
+  if (!bot) return;
+  if (!bizagent.rec(bot.id)) return res.status(404).json({ error: 'That bot has no Business AI Agent yet. Set one up first.' });
+  try {
+    bizagent.update(bot.id, req.body || {});
+    res.json({ ok: true, agent: bizagent.view(bot.id) });
+  } catch (e) { bizErr(res, e); }
+});
+
+// Pause / resume without losing the setup.
+app.post('/api/bots/:id/bizagent/enabled', requireAuth, (req, res) => {
+  const bot = ownBot(req, res, 'owner');
+  if (!bot) return;
+  try {
+    bizagent.setEnabled(bot.id, !!(req.body && req.body.enabled));
+    res.json({ ok: true, agent: bizagent.view(bot.id) });
+  } catch (e) { bizErr(res, e); }
+});
+
+// "Test it": answer a question exactly as a customer would get it, with no side effects.
+app.post('/api/bots/:id/bizagent/test', requireAuth, (req, res) => {
+  const bot = ownBot(req, res);
+  if (!bot) return;
+  if (!bizagent.rec(bot.id)) return res.status(404).json({ error: 'Set the agent up first, then test it.' });
+  bizagent.preview(bot.id, (req.body || {}).text, { useAi: (req.body || {}).useAi !== false })
+    .then((out) => (out.ok ? res.json(out) : res.status(400).json({ error: out.error === 'blank' ? 'Type a question first' : 'The agent could not answer that' })))
+    .catch((e) => bizErr(res, e));
+});
+
+app.delete('/api/bots/:id/bizagent/transcript', requireAuth, (req, res) => {
+  const bot = ownBot(req, res, 'owner');
+  if (!bot) return;
+  res.json({ ok: true, cleared: bizagent.clearTranscript(bot.id) });
+});
+
+// Every agent this user has, for the dashboard.
+app.get('/api/bizagent', requireAuth, (req, res) => {
+  const mine = bizagent.agentsOf(req.user.id).map((r) => bizagent.view(r.botId)).filter(Boolean);
+  res.json({ pass: bizagent.passFor(req.user), agents: mine });
+});
 
 app.get('/api/parental', requireAuth, (req, res) => {
   const why = parental.canLink(req.user);

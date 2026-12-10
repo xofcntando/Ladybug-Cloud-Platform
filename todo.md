@@ -1,61 +1,35 @@
-# Ladybug Shield — account security, audit trail & data rights
+# Business AI Agent — $7/month, auto-kick after setup
 
-## 1. Two-factor authentication (TOTP)
-- [x] `lib/twofactor.js`: base32, RFC 6238 TOTP, ±1 step window, replay guard
-- [x] Backup codes (10, hashed, single use), regenerate flow
-- [x] Trusted devices ("remember this browser", 30 days, revocable)
-- [x] Signed login challenge tokens (10 min, single use)
-- [x] Routes: status / setup / enable / disable / backup-codes / devices / login step 2
-- [x] Login flow returns `twoFactorRequired` instead of a session when enabled
+## 1. Billing & pass
+- [x] `lib/billing.js`: `bizagent` feature (`bizagentUntil`), `BIZAGENT_PRICE_USD` (7) / `BIZAGENT_DAYS` (30)
+- [x] `lib/payments.js`: price row for the pass
+- [x] `app.js`: add `bizagent` to `PAY_ITEMS` and the purchase label map
+- [x] `app.js`: `bizagentUntil` in the user view; `lib/accountdata.js`: "Business AI Agent" in the passes list
 
-## 2. Audit trail
-- [x] `lib/audit.js`: capped log, filters, CSV, stats, `fromReq()` helper
-- [x] Record admin + security events (users, payments, installer, keys, logins, 2FA, deletion)
-- [x] `GET /api/admin/audit`, `/api/admin/audit.csv`, `/api/admin/audit/stats`
-- [x] Admin → Security → Audit log tab with search, filters, pagination, CSV
+## 2. The agent engine (`lib/bizagent.js`)
+- [x] Per-bot record in `db.data.bizagent.agents[botId]` with validated config
+- [x] Config: agent name, business name, what you do, hours, location, contact, services + prices, FAQs, tone, escalation number, greeting/sign-off/away text
+- [x] `passFor` / `canStart` / `setup` / `update` / `remove` / `view` / `stats`
+- [x] Auto-kick: completing setup switches the agent on and turns on the bot's AI auto-respond with the generated business brief
+- [x] Keyless rules engine: hours (open/closed now), services + prices, location, contact, what-we-do, greeting, thanks, goodbye, human hand-off, FAQ fuzzy match
+- [x] AI mode when a provider key exists: business system prompt, rules as fallback on any provider error
+- [x] Transcript ring buffer + counters so the owner can read what it said
 
-## 3. Data rights (export & deletion)
-- [x] `lib/accountdata.js`: full JSON export with every secret stripped
-- [x] Deletion request with 7-day grace, cancel, purge on boot + daily sweep
-- [x] `GET /api/account/export`, `POST /api/account/delete`, `POST /api/account/delete/cancel`
+## 3. Wiring
+- [x] `lib/bots.js` `answerAiRequest`: route to the business agent when it is on for that bot (checked before the provider, because it needs no key)
+- [x] `app.js` routes: `GET/POST /api/bots/:id/bizagent`, `PATCH`, `POST .../enabled`, `POST .../test`, `DELETE .../transcript`, `GET /api/bizagent`
+- [x] Pass gate returns 402 with the price, like Parental Guide / Business Guard
 
 ## 4. Frontend
-- [x] `public/js/lb-security.js` → `#/security` page (2FA, devices, export, delete)
-- [x] Two-factor step on the login form (code + remember device)
-- [x] Nav link, admin tab wiring, index.html script tag
+- [x] `public/js/wa-bizagent.js`: setup wizard (name the agent + basics), live test box, transcript, on/off
+- [x] Rail entry in `wa-features.js`, launcher tile in `appmode.js`, module init + `TOOL` map in `app.js`
+- [x] `index.html` script tag, CSS block, `sw.js` precache + version bump (`ladybug-v30`)
+- [x] Bug found in the browser: console ctx `base` is `/api/bots/<id>/web`, so the panel was calling `/web/bizagent` and showing "Not found". Fixed by building the root from `C.bot.id`, same as `wa-agent.js`.
 
 ## 5. Tests, docs, ship
-- [x] `test/security-audit.test.js` (TOTP vectors, backup codes, challenges, devices, audit, export, deletion) — 132 passed, 0 failed
-- [x] Wire into `npm test`, run the whole suite green
-- [x] `SECURITY_AND_AUDIT.md` + README section + sw.js bump
-- [x] Commit, then push to the new git remote with the token the user provides — pushed to `xofcntando/Ladybug-Cloud-Platform` (`62ecdfb`), old head archived at `archive/before-shield-agent`
-
----
-
-# Ladybug Agent — platform assistant bound to one bot
-
-## 6. Backend
-- [x] `lib/ladybug-agent.js` with `LINKED_BOT_ID` (env `AGENT_BOT_ID`, default `db4ca5cb354a0d93ef`)
-- [x] `isLinked()` / `linkedBot()` and a 403 inside `answer()` for any other bot
-- [x] Curated knowledge base: 38 entries (plans, coins, sessions, console, Brain, flows, API, security, billing)
-- [x] Doc retrieval: 15 markdown guides split by heading into ~156 chunks, cached
-- [x] Token scoring with synonym expansion, stopwords, heading-match filter, dedupe
-- [x] `botContext()` — narrow, scoped facts only; no message bodies, no other bots, no session IDs
-- [x] Per-user history bucket (`db.data.agent`), 40-turn cap, 8 turns sent to the model
-- [x] Offline answer path + optional bring-your-own-key provider with graceful fallback
-- [x] Routes: `GET /api/bots/:id/agent`, `POST /api/bots/:id/agent/chat`, `DELETE .../history`, `GET /api/agent`
-- [x] `agentBot()` guard → 404 for any bot that is not the linked one; 20 req/min rate limit
-
-## 7. Frontend
-- [x] `public/js/wa-agent.js` → `window.WAAGENT` console panel (open/close/send/isLinked)
-- [x] `wa-agent.js` script tag in `index.html`, module init loop, `TOOL.agent` map entry
-- [x] Rail button in `wa-features.js` and launcher tile in `appmode.js`
-- [x] Styles in `style.css` (panel, bubbles, typing dots, chips, light theme, mobile)
-- [x] Panel hidden on every bot except the linked one; `pwa-install` pill suppressed while open
-
-## 8. Tests, docs, ship
-- [x] `test/agent-smoke.js` — 20 passed, 0 failed
-- [x] `test/app-shell.test.js` updated (28 console tools, `WAAGENT` module)
-- [x] `test/seed-ui.js` demo dataset for browser verification
-- [x] `LADYBUG_AGENT.md` + README section + sw.js bump (v28, precaches `wa-agent.js`, `lb-security.js`)
-- [x] Commit, then push to the new git remote with the token the user provides — pushed to `xofcntando/Ladybug-Cloud-Platform` (`62ecdfb`), old head archived at `archive/before-shield-agent`
+- [x] `test/bizagent.test.js`: validation, pass gate, auto-kick, rules answers, hours logic, FAQ match, hand-off, transcript — 104 checks
+- [x] Wire into `npm test` (+ `npm run test:bizagent`), whole suite green (22 suites)
+- [x] `BUSINESS_AGENT.md` + README section
+- [x] `test/app-shell.test.js`: 28 → 29 tools, `WABIZAGENT: 'wa-bizagent'` in the module map
+- [x] End-to-end against a real server: 402 gate → pitch → `#/pay?buy=bizagent` preselected → payment approved → pass active → first-time save → "Answering customers" → test box → pause/resume
+- [ ] Commit and push to `xofcntando/Ladybug-Cloud-Platform`
