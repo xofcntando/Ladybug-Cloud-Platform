@@ -28,7 +28,7 @@
 - [x] `test/security-audit.test.js` (TOTP vectors, backup codes, challenges, devices, audit, export, deletion) — 132 passed, 0 failed
 - [x] Wire into `npm test`, run the whole suite green
 - [x] `SECURITY_AND_AUDIT.md` + README section + sw.js bump
-- [ ] Commit, then push to the new git remote with the token the user provides
+- [x] Commit, then push to the new git remote with the token the user provides — pushed to `xofcntando/Ladybug-Cloud-Platform` (`62ecdfb`), old head archived at `archive/before-shield-agent`
 
 ---
 
@@ -58,4 +58,4 @@
 - [x] `test/app-shell.test.js` updated (28 console tools, `WAAGENT` module)
 - [x] `test/seed-ui.js` demo dataset for browser verification
 - [x] `LADYBUG_AGENT.md` + README section + sw.js bump (v28, precaches `wa-agent.js`, `lb-security.js`)
-- [ ] Commit, then push to the new git remote with the token the user provides
+- [x] Commit, then push to the new git remote with the token the user provides — pushed to `xofcntando/Ladybug-Cloud-Platform` (`62ecdfb`), old head archived at `archive/before-shield-agent`
