@@ -1,0 +1,48 @@
+/* Seasonal themes: colours come from CSS variables set by js/theme.js; this file holds the decorations. */
+#fxSnow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9996; }
+#fxFloat { position: fixed; inset: 0; pointer-events: none; z-index: 9995; overflow: hidden; }
+#fxFloat span { position: absolute; top: -40px; opacity: .75; animation: fxFall linear infinite; }
+@keyframes fxFall { to { transform: translateY(112vh) rotate(360deg); } }
+
+#fxLights { position: fixed; top: 0; left: 0; right: 0; height: 26px; display: flex; justify-content: space-between; pointer-events: none; z-index: 9997;
+  background: radial-gradient(ellipse at 50% -60%, transparent 62%, rgba(0,0,0,.0) 63%); }
+#fxLights::before { content: ''; position: absolute; left: 0; right: 0; top: 2px; height: 2px; background: #1a1a1a; opacity: .7; }
+#fxLights i { position: relative; width: 10px; height: 14px; margin-top: 3px; border-radius: 50% 50% 55% 55%; background: var(--c); box-shadow: 0 0 10px 2px var(--c); animation: fxTwinkle 1.8s ease-in-out infinite; }
+@keyframes fxTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+#fxBanner { position: relative; z-index: 60; display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap;
+  padding: 9px 40px 9px 16px; text-align: center; font-size: 14px; font-weight: 600; color: #fff;
+  background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 55%, #000)); }
+.fx-lights #fxBanner { padding-top: 24px; }
+#fxBanner a { background: #fff; color: #111; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+#fxBanner button { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: #fff; font-size: 22px; cursor: pointer; line-height: 1; }
+
+#fxToggle { position: fixed; left: 12px; bottom: 12px; z-index: 9999; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font-size: 17px; cursor: pointer; opacity: .85; }
+#fxToggle:hover { opacity: 1; }
+
+.fx-hat .brand { position: relative; }
+.fx-hat .brand::before { content: '\1F385'; position: absolute; left: -6px; top: -4px; font-size: 18px; transform: rotate(-18deg); pointer-events: none; z-index: 2; }
+
+/* subtle festive polish that works for every preset */
+[data-site-theme]:not([data-site-theme="default"]) .btn-primary { box-shadow: 0 6px 22px -6px var(--brand); }
+[data-site-theme]:not([data-site-theme="default"]) ::selection { background: var(--brand); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) { #fxSnow, #fxFloat, #fxLights i { display: none; } }
+@media (max-width: 640px) { #fxLights i:nth-child(even) { display: none; } }
+
+/* Re-colour the hard-coded blue pieces of the classic design from the theme's --brand */
+[data-site-theme]:not([data-site-theme="default"]) {
+  --btn-grad: linear-gradient(135deg, var(--brand-hover), var(--brand) 60%, color-mix(in srgb, var(--brand) 65%, #000));
+  --btn-grad-h: linear-gradient(135deg, color-mix(in srgb, var(--brand-hover) 80%, #fff), var(--brand-hover) 60%, var(--brand));
+  --btn-glow: color-mix(in srgb, var(--brand) 70%, transparent);
+}
+[data-site-theme]:not([data-site-theme="default"]) .grad { background: linear-gradient(100deg, var(--brand-hover) 0%, var(--brand) 40%, var(--warn) 78%, var(--ok) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+[data-site-theme]:not([data-site-theme="default"]) .orb-1 { background: radial-gradient(circle, color-mix(in srgb, var(--brand) 50%, transparent), transparent 65%); }
+[data-site-theme]:not([data-site-theme="default"]) .orb-2 { background: radial-gradient(circle, color-mix(in srgb, var(--ok) 18%, transparent), transparent 65%); }
+[data-site-theme]:not([data-site-theme="default"]) .orb-3 { background: radial-gradient(circle, color-mix(in srgb, var(--warn) 16%, transparent), transparent 65%); }
+[data-site-theme]:not([data-site-theme="default"]) .wa-msg.out { background: linear-gradient(135deg, var(--brand-hover), var(--brand)); }
+[data-site-theme]:not([data-site-theme="default"]) .cta-inner { background: linear-gradient(120deg, var(--brand-hover) 0%, var(--brand) 55%, color-mix(in srgb, var(--brand) 55%, #000) 100%); box-shadow: 0 40px 100px -30px var(--btn-glow); }
+[data-site-theme]:not([data-site-theme="default"]) .step-num { background: linear-gradient(145deg, var(--brand-hover), color-mix(in srgb, var(--brand) 60%, #000)); }
+[data-site-theme]:not([data-site-theme="default"]) .plan-tag { background: linear-gradient(120deg, var(--brand-hover), color-mix(in srgb, var(--brand) 70%, #000)); }
+[data-site-theme]:not([data-site-theme="default"]) .plan.featured { border-color: var(--brand); background: linear-gradient(180deg, var(--brand-soft), var(--surface) 45%); }
+[data-site-theme]:not([data-site-theme="default"]) .ava, [data-site-theme]:not([data-site-theme="default"]) .wa-avatar { background: linear-gradient(140deg, var(--brand-hover), color-mix(in srgb, var(--brand) 55%, #000)); }

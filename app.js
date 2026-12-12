@@ -18,6 +18,7 @@ const bots = require('./lib/bots');
 const installer = require('./lib/installer');
 try { console.log('[web-bridge] hook:', installer.ensureWebBridge()); } catch (e) { console.error('[web-bridge] hook failed:', e.message); }
 try { console.log('[custom-commands] hook:', installer.ensureCustomCommands()); } catch (e) { console.error('[custom-commands] hook failed:', e.message); }
+try { console.log('[festive] pack:', installer.ensureFestive()); } catch (e) { console.error('[festive] pack failed:', e.message); }
 try { console.log('[session-fix] hook:', installer.ensureSessionFix()); } catch (e) { console.error('[session-fix] hook failed:', e.message); }
 const sessiongen = require('./lib/sessiongen');
 const parental = require('./lib/parental');
@@ -240,7 +241,8 @@ function botView(bot, viewer) {
     status: st.status,
     running: st.running,
     pid: st.pid,
-    startedAt: st.startedAt,
+    // the dashboard counter continues from the uptime the bot had before its last restart
+    startedAt: st.startedAt ? st.startedAt - (st.uptimeBase || 0) * 1000 : st.startedAt,
     stoppedAt: st.stoppedAt,
     restarts: st.restarts,
     lastError: st.lastError,
@@ -1074,6 +1076,19 @@ app.get('/api/payments', requireAuth, (req, res) => {
   });
 });
 
+// ---------------------------------------------------------------- site themes (festive seasons)
+const siteTheme = require('./lib/theme');
+// Public: every visitor loads this to dress the site. Never cached so an admin change shows within seconds.
+app.get('/api/site-theme', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(siteTheme.resolved());
+});
+app.get('/api/admin/site-theme', requireAdmin, (req, res) => res.json(siteTheme.admin()));
+app.put('/api/admin/site-theme', requireAdmin, (req, res) => {
+  try { res.json({ ok: true, ...siteTheme.update(req.body || {}) }); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.post('/api/admin/site-theme/reset', requireAdmin, (req, res) => res.json({ ok: true, ...siteTheme.reset() }));
+
 app.get('/api/admin/payments', requireAdmin, (req, res) => {
   res.json({ ...payments.get(), prices: payments.prices() });
 });
@@ -1516,6 +1531,7 @@ function deleteBotFor(bot) {
   try { require('./lib/customcommands').purge(bot.id); } catch (e) { /* ignore */ }
   try { require('./lib/wa-book').purge(bot.id); } catch (e) { /* ignore */ }
   try { require('./lib/chat-archive').purge(bot.id); } catch (e) { /* ignore */ }
+  try { require('./lib/persist').purge(bot.id); } catch (e) { /* ignore */ }
   try { require('./lib/chat-ledger').purge(bot.id); } catch (e) { /* ignore */ }
   return { code: 200, body: { ok: true } };
 }
@@ -3312,6 +3328,9 @@ function deletionSweep() {
 setTimeout(deletionSweep, 45 * 1000).unref();
 setInterval(deletionSweep, 60 * 60 * 1000).unref();
 
+// Keep every bot's session keys, data and saved media mirrored to the cloud copy
+require('./lib/persist').startLoop(() => db.listBots().map((b) => b.id));
+
 // Sample CPU/memory of running bots every 15s
 setInterval(() => { try { bots.sampleResources(); } catch (e) { console.error('[metrics]', e.message); } }, 15 * 1000).unref();
 
@@ -3332,8 +3351,9 @@ async function shutdown() {
     if (n) console.log(`[shutdown] mirrored message history for ${n} bot(s)`);
   } catch (e) { /* best effort */ }
   try { await Promise.race([require('./lib/chat-ledger').flushAll(), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* best effort */ }
+  try { await Promise.race([require('./lib/persist').flushAll(db.listBots().map((b) => b.id)), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* best effort */ }
   mongoSync.close().finally(() => server.close(() => process.exit(0)));
-  setTimeout(() => process.exit(0), 5000);
+  setTimeout(() => process.exit(0), 9000);
 }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);

@@ -2319,7 +2319,7 @@ async function renderWebConsole() {
           <button type="button" class="wa-link-btn" data-dl="csv">Spreadsheet (.csv)</button>
           <button type="button" class="wa-link-btn" data-dl="json">Raw data (.json)</button>
         </div>
-        <small class="wa-note">Photos and voice notes themselves are not stored, only their caption and a small preview.</small>
+        <small class="wa-note">Photos, voice notes, videos and files are saved the moment they arrive and stay available after restarts and redeploys.</small>
 
         <h4 class="wa-sec">Privacy</h4>
         ${privRows}
@@ -3433,6 +3433,7 @@ const ADMIN_GROUPS = [
   { id: 'bots', icon: '🤖', label: 'Bots', tabs: [['bots', 'All bots'], ['installer', 'Bot installer']] },
   { id: 'money', icon: '💳', label: 'Money', tabs: [['payments', 'Payments']] },
   { id: 'feedback', icon: '💡', label: 'Feedback', tabs: [['features', 'Feature requests'], ['ratings', 'App ratings']] },
+  { id: 'appearance', icon: '🎨', label: 'Appearance', tabs: [['themes', 'Site themes']] },
   { id: 'security', icon: '🛡', label: 'Security', tabs: [['audit', 'Audit log']] },
 ];
 
@@ -3509,6 +3510,7 @@ function adminTabs() {
   if (state.adminTab === 'features') adminFeatures(body);
   if (state.adminTab === 'ratings') adminRatings(body);
   if (state.adminTab === 'audit') adminAudit(body);
+  if (state.adminTab === 'themes') adminThemes(body);
 }
 
 /* ---------------------------------------------------------------- admin audit log */
@@ -4549,5 +4551,111 @@ async function renderReset() {
       err.textContent = ex.message;
       btn.disabled = false;
     }
+  };
+}
+
+
+/* ---------------------------------------------------------------- admin: site themes */
+const THEME_VAR_LABELS = {
+  bg: 'Page background', surface: 'Cards', 'surface-2': 'Cards (raised)', 'surface-3': 'Cards (top)', line: 'Borders', text: 'Text',
+  muted: 'Muted text', brand: 'Buttons & accent', 'brand-hover': 'Accent hover', ok: 'Success', warn: 'Warning',
+};
+const THEME_FX_LABELS = { snow: '❄ Snowfall', lights: '💡 String lights', hat: '🎅 Santa hat on logo', sparkle: '✨ Sparkles', confetti: '🎊 Confetti', hearts: '💖 Floating hearts', bats: '🦇 Bats & pumpkins' };
+
+async function adminThemes(el) {
+  el.innerHTML = '<div class="empty">Loading...</div>';
+  let d;
+  try { d = await api('/api/admin/site-theme'); } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const cfg = d.config;
+  const live = d.live;
+  const cur = d.presets.find((p) => p.id === cfg.preset) || d.presets[0];
+  const vars = Object.assign({}, cur.vars, cfg.vars || {});
+  const fx = Object.assign({}, cur.effects, cfg.effects || {});
+  const bn = Object.assign({}, cur.banner, cfg.banner || {});
+  const sc = cfg.schedule || {};
+  const hex = (v) => (/^#[0-9a-fA-F]{6}$/.test(v || '') ? v : '#000000');
+
+  el.innerHTML = `
+  <div class="card" style="margin-bottom:18px">
+    <h3>Site theme <span class="badge badge-running" style="margin-left:8px">Live: ${esc(live.emoji)} ${esc(live.name)}</span></h3>
+    <p style="margin:6px 0 14px">Pick a season and the whole site changes for every visitor within seconds. Tweak anything below, then press <b>Save theme</b>.</p>
+    <div id="thPresets" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
+      ${d.presets.map((p) => `<button type="button" class="btn ${p.id === cfg.preset ? 'btn-primary' : ''}" data-p="${p.id}" style="padding:14px 10px;text-align:center"><span style="font-size:26px;display:block">${esc(p.emoji)}</span>${esc(p.name)}</button>`).join('')}
+    </div>
+  </div>
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>Colours</h3>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px">
+        ${Object.keys(THEME_VAR_LABELS).map((k) => `<label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="color" data-var="${k}" value="${hex(vars[k])}" ${vars[k] && !/^#/.test(vars[k]) ? 'disabled title="Set by the preset"' : ''} style="width:38px;height:30px;border:0;background:none;padding:0"/>${THEME_VAR_LABELS[k]}</label>`).join('')}
+      </div>
+      <p style="font-size:12px;margin-top:10px">Colours apply live as you change them. Leave a colour alone to keep the preset's value.</p>
+      <h3 style="margin-top:20px">Effects</h3>
+      <div style="display:grid;gap:8px;margin-top:10px">
+        ${d.effectKeys.map((k) => `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-fx="${k}" ${fx[k] ? 'checked' : ''}/> ${THEME_FX_LABELS[k] || k}</label>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <h3>Announcement banner</h3>
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="thBnOn" ${bn.enabled ? 'checked' : ''}/> Show banner on every page</label>
+      <div class="field"><label>Text <small>(use {days} for the countdown)</small></label><input class="input" id="thBnText" maxlength="240" value="${esc(bn.text)}"/></div>
+      <div class="grid grid-2">
+        <div class="field"><label>Button text</label><input class="input" id="thBnCta" maxlength="30" value="${esc(bn.cta)}"/></div>
+        <div class="field"><label>Button link</label><input class="input" id="thBnLink" value="${esc(bn.link)}" placeholder="#/register"/></div>
+      </div>
+      <h3 style="margin-top:20px">Automatic schedule</h3>
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="thScOn" ${sc.enabled ? 'checked' : ''}/> Use the selected theme only between these dates (UTC), then switch back</label>
+      <div class="grid grid-3">
+        <div class="field"><label>From</label><input class="input" type="date" id="thScFrom" value="${esc(sc.from || '')}"/></div>
+        <div class="field"><label>To</label><input class="input" type="date" id="thScTo" value="${esc(sc.to || '')}"/></div>
+        <div class="field"><label>Then show</label><select class="input" id="thScAfter">${d.presets.map((p) => `<option value="${p.id}" ${p.id === (sc.preset || 'default') ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Custom CSS <small style="font-weight:400">(advanced: change anything on the site)</small></h3>
+    <textarea class="input" id="thCss" rows="6" style="font-family:var(--mono);width:100%" placeholder=".hero h1 { letter-spacing: .02em; }">${esc(cfg.customCss || '')}</textarea>
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-primary" id="thSave">Save theme</button>
+      <button class="btn" id="thRevert">Undo changes</button>
+      <button class="btn btn-ghost" id="thReset">Back to classic Ladybug</button>
+    </div>
+  </div>`;
+
+  let preset = cfg.preset;
+  const collect = () => {
+    const v = {};
+    $$('[data-var]', el).forEach((i) => { if (!i.disabled) v[i.dataset.var] = i.value; });
+    const e = {};
+    $$('[data-fx]', el).forEach((i) => { e[i.dataset.fx] = i.checked; });
+    return {
+      preset, vars: v, effects: e,
+      banner: { enabled: $('#thBnOn').checked, text: $('#thBnText').value, link: $('#thBnLink').value.trim(), cta: $('#thBnCta').value },
+      customCss: $('#thCss').value,
+      schedule: { enabled: $('#thScOn').checked, from: $('#thScFrom').value, to: $('#thScTo').value, preset: $('#thScAfter').value },
+    };
+  };
+  const preview = () => {
+    if (!window.LBTheme) return;
+    const c = collect();
+    const base = d.presets.find((p) => p.id === preset);
+    window.LBTheme.apply(Object.assign({}, live, { preset, vars: Object.assign({}, base.vars, c.vars), effects: c.effects, banner: c.banner, customCss: c.customCss }));
+  };
+  $$('[data-var],[data-fx],#thBnOn,#thBnText,#thBnCta,#thBnLink,#thCss', el).forEach((i) => { i.oninput = preview; i.onchange = preview; });
+  $$('#thPresets [data-p]', el).forEach((b) => {
+    b.onclick = async () => {
+      try { await api('/api/admin/site-theme', { method: 'PUT', body: { preset: b.dataset.p } }); toast('Theme switched'); window.LBTheme && window.LBTheme.reload(); adminThemes(el); }
+      catch (e) { toast(e.message, 'err'); }
+    };
+  });
+  $('#thSave').onclick = async () => {
+    try { await api('/api/admin/site-theme', { method: 'PUT', body: collect() }); toast('Theme saved for all visitors'); window.LBTheme && window.LBTheme.reload(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  $('#thRevert').onclick = () => { window.LBTheme && window.LBTheme.reload(); adminThemes(el); };
+  $('#thReset').onclick = async () => {
+    if (!confirm('Switch the whole site back to the classic Ladybug look?')) return;
+    try { await api('/api/admin/site-theme/reset', { method: 'POST', body: {} }); toast('Back to classic'); window.LBTheme && window.LBTheme.reload(); adminThemes(el); }
+    catch (e) { toast(e.message, 'err'); }
   };
 }

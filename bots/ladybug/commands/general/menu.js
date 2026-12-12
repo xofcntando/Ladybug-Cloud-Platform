@@ -42,6 +42,15 @@ module.exports = {
       menuText += `│ 🏷️ *Brand:* ${config.brand || 'Ntandomods'}\n`;
       menuText += `│ ⏱️ *Awake:* ${Math.floor(process.uptime() / 60)}m\n\n`;
       
+      /*festive*/ try { const fb = require('../../utils/festive').banner(); if (fb) menuText += `│ ${fb}\n\n`; } catch (e) { /* festive pack optional */ }
+      if (categories.festive) {
+        menuText += `┏━━━━━━━━━━━━━━━━━\n`;
+        menuText += `┃ 🎄 FESTIVE COMMAND\n`;
+        menuText += `┗━━━━━━━━━━━━━━━━━\n`;
+        categories.festive.forEach(cmd => { menuText += `│ ➜ ${config.prefix}${cmd.name}\n`; });
+        menuText += `\n`;
+      }
+
       // General Commands
       if (categories.general) {
         menuText += `┏━━━━━━━━━━━━━━━━━\n`;

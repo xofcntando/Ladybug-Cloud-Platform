@@ -491,7 +491,7 @@ Chats and messages no longer vanish when you close the app or the bot restarts.
 - If the console is opened before the bot has started (fresh disk), it pulls the cloud copy on demand, so history appears straight away.
 - Deleting a bot deletes its saved history, locally and in MongoDB.
 - Without `MONGODB_URI` everything still works from the local file; the mirror is a no-op and the site starts normally even if MongoDB is unreachable.
-- Not saved: media files (only captions, metadata and small previews), so old photos/videos cannot be re-downloaded after a restart; contact statuses (they expire after 24 h anyway).
+- Media (photos, voice notes, videos, stickers, documents up to 16 MB) is saved to disk when it arrives and mirrored to MongoDB (see BOT_PERSISTENCE.md); contact statuses are not saved (they expire after 24 h anyway).
 - Code: `lib/bot-shims/webBridge.js` (persistence), `lib/chat-archive.js` (offline reads + MongoDB mirror).
 
 ## 📢 Channels (WhatsApp newsletters)

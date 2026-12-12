@@ -2930,11 +2930,11 @@ code { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 25
 .btn:hover { transform: translateY(-1px); box-shadow: var(--sh-2); border-color: var(--line-strong); }
 .btn:active { transform: translateY(0); }
 .btn-primary {
-  background: linear-gradient(135deg, #4a79ff, #2f5bff 55%, #7c5cff);
+  background: var(--btn-grad, linear-gradient(135deg, #4a79ff, #2f5bff 55%, #7c5cff));
   border-color: transparent; color: #fff;
-  box-shadow: 0 10px 26px -10px rgba(59, 109, 255, .85);
+  box-shadow: 0 10px 26px -10px var(--btn-glow, rgba(59, 109, 255, .85));
 }
-.btn-primary:hover { background: linear-gradient(135deg, #6690ff, #3f6bff 55%, #9276ff); box-shadow: 0 16px 38px -12px rgba(59, 109, 255, .95); }
+.btn-primary:hover { background: var(--btn-grad-h, linear-gradient(135deg, #6690ff, #3f6bff 55%, #9276ff)); box-shadow: 0 16px 38px -12px var(--btn-glow, rgba(59, 109, 255, .95)); }
 .btn-ghost { background: transparent; box-shadow: none; }
 .btn-ghost:hover { background: rgba(255, 255, 255, .05); box-shadow: none; }
 

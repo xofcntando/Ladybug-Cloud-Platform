@@ -14,6 +14,8 @@ mongoSync
       const DATA_DIR = process.env.DATA_DIR || require('path').join(__dirname, 'data');
       const db = JSON.parse(fs.readFileSync(require('path').join(DATA_DIR, 'db.json'), 'utf8'));
       await require('./lib/chat-archive').restoreAll((db.bots || []).map((b) => b.id));
+      // session keys + bot data (groups, warnings, economy...) come back before any bot starts
+      await require('./lib/persist').restoreAll((db.bots || []).map((b) => b.id));
     } catch (e) { /* first boot, no db yet */ }
   })
   .then(() => require('./app'));
