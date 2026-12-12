@@ -291,7 +291,7 @@ module.exports = {
         return await sock.sendMessage(chatId, { text: 'No results found.' }, { quoted: msg });
       }
 
-      const caption = `🎵 Downloading: *${video.title || 'YouTube Audio'}*\n⏱ Duration: ${video.timestamp || '—'}`;
+      const caption = /*xmasdl*/ (() => { const t = `🎵 Downloading: *${video.title || 'YouTube Audio'}*\n⏱ Duration: ${video.timestamp || '—'}`; try { return require('../../utils/festive').dress(t, 'dl'); } catch (e) { return t; } })();
       if (video.thumbnail && /^https?:\/\//i.test(video.thumbnail)) {
         await sock.sendMessage(chatId, { image: { url: video.thumbnail }, caption }, { quoted: msg });
       } else {

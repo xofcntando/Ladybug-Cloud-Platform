@@ -254,7 +254,7 @@ async function toWhatsAppMp4(input, output) {
 async function sendVideoBuffer(sock, jid, msg, source, title) {
   const botName = config.botName;
   const fileName = `${(title || 'video').replace(/[^\w\s-]/g, '').trim() || 'video'}.mp4`;
-  const caption = `*${title || 'Video'}*\n\n> *_Downloaded by ${botName}_*`;
+  const caption = /*xmasdl*/ (() => { const t = `*${title || 'Video'}*\n\n> *_Downloaded by ${botName}_*`; try { return require('../../utils/festive').dress(t, 'done'); } catch (e) { return t; } })();
   const stamp = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const input = path.join(os.tmpdir(), `ytv-${stamp}.mp4`);
   const output = path.join(os.tmpdir(), `ytv-${stamp}-wa.mp4`);
@@ -328,7 +328,7 @@ module.exports = {
         try {
           await sock.sendMessage(from, {
             image: { url: preview.thumbnail },
-            caption: `${formatInfo(preview)}\n\nDownloading...`,
+            caption: /*xmasdl*/ (() => { const t = `${formatInfo(preview)}\n\nDownloading...`; try { return require('../../utils/festive').dress(t, 'dl'); } catch (e) { return t; } })(),
           }, { quoted: msg });
         } catch {
           await reply(`${formatInfo(preview)}\n\nDownloading...`);

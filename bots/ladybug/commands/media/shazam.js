@@ -289,7 +289,7 @@ module.exports = {
         );
       }
 
-      const caption = formatResult(song);
+      const caption = /*xmasdl*/ (() => { const t = formatResult(song); try { return require('../../utils/festive').dress(t, 'shazam'); } catch (e) { return t; } })();
       if (song.cover) {
         await sock.sendMessage(chatId, { image: { url: song.cover }, caption }, { quoted: msg })
           .catch(() => reply(caption));
