@@ -199,3 +199,6 @@ html[data-waonly] .wa-app[data-look^="ladybugstyle"] .waf-bar button.on i { back
 html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-back::before { color: var(--wa-accent) !important; }
 html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-day { border-radius: 999px; }
 html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-input-wrap { border-radius: 24px; }
+
+/* New chat lives in the bottom bar now (no floating button) */
+html[data-waonly] #waNew { position: fixed !important; left: 40%; bottom: 76px; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden; }
