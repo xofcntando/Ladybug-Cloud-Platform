@@ -92,3 +92,46 @@ html[data-waonly] .wa-pending { opacity: .8; font-size: 10px; }
   html[data-waonly] .wa-app .wa-input-wrap { flex: 1 1 auto; min-width: 0; }
   html[data-waonly] .wa-app .wa-compose textarea { font-size: 16px; line-height: 22px; min-height: 22px; }
 }
+
+/* ===================== Real-WhatsApp palette (overrides the Ladybug colours above) ===================== */
+html[data-waonly] .wa-app[data-theme="dark"] {
+  --wa-bg: #111b21; --wa-panel: #202c33; --wa-panel-2: #202c33; --wa-hover: #202c33; --wa-active: #2a3942; --wa-line: #222d34;
+  --wa-text: #e9edef; --wa-muted: #8696a0; --wa-accent: #00a884; --wa-accent-2: #00a884; --wa-in: #202c33; --wa-out: #005c4b;
+  --wa-chat-bg: #0b141a; --wa-rail: #111b21; --wa-link: #53bdeb; --wa-doodle: .06; --lb-grad: #00a884;
+}
+html[data-waonly] .wa-app[data-theme="light"] {
+  --wa-bg: #ffffff; --wa-panel: #f0f2f5; --wa-panel-2: #f0f2f5; --wa-hover: #f5f6f6; --wa-active: #e9edef; --wa-line: #e9edef;
+  --wa-text: #111b21; --wa-muted: #667781; --wa-accent: #00a884; --wa-accent-2: #008069; --wa-in: #ffffff; --wa-out: #d9fdd3;
+  --wa-chat-bg: #efeae2; --wa-rail: #f0f2f5; --wa-link: #027eb5; --wa-doodle: .08; --lb-grad: #00a884;
+}
+html[data-waonly] .wa-app { background: var(--wa-bg); }
+@media (max-width: 860px) {
+  html[data-waonly] .wa-brand::after { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--wa-text); }
+  html[data-waonly] .wa-app .wa-tabs button { background: var(--wa-panel); color: var(--wa-muted); font-weight: 500; }
+  html[data-waonly] .wa-app .wa-tabs button.on { background: rgba(0, 168, 132, .2); color: #00a884; }
+  html[data-waonly] .wa-app[data-theme="light"] .wa-tabs button.on { background: #d9fdd3; color: #008069; }
+  html[data-waonly] .wa-app .wa-badge { background: #25d366; color: #111b21; }
+  html[data-waonly] .wa-app .wa-name { font-weight: 500; }
+  html[data-waonly] .wa-app .wa-chat-row > span { color: var(--wa-muted); }
+  html[data-waonly] .wa-app .wa-chat .wa-badge ~ * { color: #25d366; }
+  html[data-waonly] .waf-bar .waf-mid i { background: #00a884; color: #fff; box-shadow: none; width: 44px; height: 44px; margin-top: -12px; }
+  html[data-waonly] .waf-bar button.on { color: #00a884; }
+  html[data-waonly] .wa-app .wa-top { background: #202c33; color: #e9edef; }
+  html[data-waonly] .wa-app[data-theme="light"] .wa-top { background: #f0f2f5; color: #111b21; }
+  html[data-waonly] .wa-app .wa-back::before { color: #00a884; }
+  html[data-waonly] .wa-app .wa-thread { background: none; }
+  html[data-waonly] .wa-app .wa-msg { border-radius: 10px; font-size: 15.5px; line-height: 20px; padding: 6px 9px; box-shadow: 0 1px .5px rgba(11, 20, 26, .25); }
+  html[data-waonly] .wa-app .wa-msg.them { border-radius: 10px; border-top-left-radius: 0; }
+  html[data-waonly] .wa-app .wa-msg.me { background: var(--wa-out); color: var(--wa-text); border-radius: 10px; border-top-right-radius: 0; }
+  html[data-waonly] .wa-app .wa-msg.me .wa-meta { color: var(--wa-muted); }
+  html[data-waonly] .wa-app .wa-msg.me .wa-tick { color: var(--wa-muted); }
+  html[data-waonly] .wa-app .wa-msg.me .wa-tick.read { color: #53bdeb; }
+  html[data-waonly] .wa-app .wa-msg.them::before, html[data-waonly] .wa-app .wa-msg.me::before { display: block; }
+  html[data-waonly] .wa-app .wa-day { background: #182229; color: #8696a0; border-radius: 8px; font-weight: 400; text-transform: none; }
+  html[data-waonly] .wa-app[data-theme="light"] .wa-day { background: #fff; color: #54656f; box-shadow: 0 1px .5px rgba(11, 20, 26, .13); }
+  html[data-waonly] .wa-app .wa-compose { background: var(--wa-chat-bg); }
+  html[data-waonly] .wa-app .wa-input-wrap { background: var(--wa-panel); border: 0; border-radius: 22px; }
+  html[data-waonly] .wa-app[data-theme="light"] .wa-input-wrap { background: #fff; }
+  html[data-waonly] .wa-send { background: #00a884 !important; color: #fff !important; }
+  html[data-waonly] .lb-saver-row b { background: none; color: #00a884; -webkit-background-clip: border-box; background-clip: border-box; }
+}
