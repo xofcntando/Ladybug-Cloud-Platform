@@ -77,3 +77,18 @@ html[data-waonly] .wa-pending { opacity: .8; font-size: 10px; }
 .lb-saver-row small { display: block; color: var(--wa-muted); font-size: 12.5px; line-height: 1.4; }
 .lb-saver-row input { width: 22px; height: 22px; flex: none; accent-color: #3de0b0; }
 .lb-saver-row p { margin: 8px 0 0; font-size: 12.5px; color: var(--wa-muted); }
+
+/* Phone header + composer clean-up (long "last seen" text no longer squeezes the name; typing box gets the room) */
+@media (max-width: 860px) {
+  html[data-waonly] .wa-app .wa-top { gap: 6px; padding: 0 8px 0 4px; }
+  html[data-waonly] .wa-app .wa-top-click { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
+  html[data-waonly] .wa-app .wa-who-top { flex: 1 1 auto; min-width: 0; }
+  html[data-waonly] .wa-app .wa-who-top b, html[data-waonly] .wa-app .wa-presence { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  html[data-waonly] .wa-app .wa-presence { font-size: 12.5px; }
+  html[data-waonly] .wa-app .wa-top .wa-icon-btn { width: 36px; height: 36px; flex: none; }
+  html[data-waonly] .wa-app .wa-top > .wa-icon-btn:not(.wa-back):not(#waFindBtn):not(#waInfoBtn) { display: none !important; }
+  html[data-waonly] .wa-app .wa-compose > :not(#waClipBtn):not(.wa-emoji-wrap):not(.wa-input-wrap):not(.wa-send):not(input) { display: none !important; }
+  html[data-waonly] .wa-app .wa-compose .wa-icon-btn { width: 36px; height: 36px; padding: 0; flex: none; }
+  html[data-waonly] .wa-app .wa-input-wrap { flex: 1 1 auto; min-width: 0; }
+  html[data-waonly] .wa-app .wa-compose textarea { font-size: 16px; line-height: 22px; min-height: 22px; }
+}

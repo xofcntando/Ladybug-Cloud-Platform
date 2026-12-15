@@ -263,7 +263,9 @@ public class MainActivity extends Activity {
         PendingIntent pi = PendingIntent.getActivity(this, id, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         {
             android.app.Notification.Builder nb = Build.VERSION.SDK_INT >= 26 ? new android.app.Notification.Builder(this, CH_MSG) : new android.app.Notification.Builder(this);
-            nb.setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body).setContentIntent(pi).setAutoCancel(true)
+            nb.setColor(0xFF3DE0B0).setCategory(android.app.Notification.CATEGORY_MESSAGE).setGroup("chats").setWhen(System.currentTimeMillis()).setShowWhen(true)
+              .setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher))
+              .setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(body).setContentIntent(pi).setAutoCancel(true)
               .setStyle(new android.app.Notification.BigTextStyle().bigText(body));
             if (Build.VERSION.SDK_INT < 26) { nb.setPriority(android.app.Notification.PRIORITY_HIGH); nb.setDefaults(android.app.Notification.DEFAULT_ALL); }
             nm.notify(id, nb.build());

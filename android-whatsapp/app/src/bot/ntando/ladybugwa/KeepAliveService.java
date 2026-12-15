@@ -28,7 +28,7 @@ public class KeepAliveService extends Service {
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        b.setSmallIcon(R.drawable.ic_stat).setContentTitle("Ladybug WhatsApp").setContentText("Connected - receiving messages")
+        b.setSmallIcon(R.drawable.ic_stat).setContentTitle("Ladybug WhatsApp").setContentText("Online - ready for messages").setColor(0xFF3DE0B0)
          .setContentIntent(pi).setOngoing(true);
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MIN);
         Notification n = b.build();
