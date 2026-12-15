@@ -260,6 +260,8 @@
   /* The "Menu" tab: the things people look for on the old desktop rail. */
   function openMenu() {
     var rows = [
+      { tool: 'announce', icon: '📢', label: 'Announcements' },
+      { tool: 'ladybugai', icon: '🐞', label: 'Ladybug AI (songs, videos)' },
       { tool: 'profile', icon: '🙋', label: 'Profile & settings' },
       { tool: 'accounts', icon: '🔗', label: 'Linked numbers' },
       { tool: 'starred', icon: '⭐', label: 'Starred messages' },

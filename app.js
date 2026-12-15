@@ -1022,6 +1022,16 @@ app.delete('/api/hub/features/:id', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- In-app announcements (admins post, every signed-in user reads) ----
+const announcements = require('./lib/announcements');
+app.get('/api/announcements', requireAuth, (req, res) => res.json({ items: announcements.latest(20), canPost: !!req.user.isAdmin }));
+app.post('/api/admin/announcements', requireAdmin, (req, res) => {
+  const r = announcements.add(req.body || {});
+  if (r.error) return res.status(400).json({ error: r.error });
+  res.json({ ok: true, announcement: r.announcement });
+});
+app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => res.json({ ok: announcements.remove(String(req.params.id)) }));
+
 app.get('/api/admin/hub', requireAdmin, (req, res) => res.json(hub.adminOverview()));
 app.patch('/api/admin/hub/features/:id', requireAdmin, (req, res) => {
   const r = hub.updateFeature(req.params.id, req.body || {});

@@ -2529,7 +2529,7 @@ async function renderWebConsole() {
     catch (e) { console.error('[wa-rich]', e); }
   }
   { const ctx = { S, base, bot, api, toast, esc, dialog, popMenu, openChat, loadChats, paintList, paintTop, avatarHtml, hhmm, paintThread, setReply, $ };
-    for (const k of ['WALBL', 'WAGAL', 'WACON', 'WAGRP', 'WUNDO', 'WRADAR', 'WASTAT', 'WACHAN', 'WAAUTO', 'WADIG', 'WACRM', 'WATR', 'WAPRO', 'WAAI', 'WAFLOW', 'WABRAIN', 'WAPAUSE', 'WARATE', 'WAAGENT', 'WABIZAGENT']) { if (window[k]) { try { window[k].init(ctx); } catch (e) { console.error('[' + k + ']', e); } } } }
+    for (const k of ['WALBL', 'WAGAL', 'WACON', 'WAGRP', 'WUNDO', 'WRADAR', 'WASTAT', 'WACHAN', 'WAAUTO', 'WADIG', 'WACRM', 'WATR', 'WAPRO', 'WAAI', 'WAFLOW', 'WABRAIN', 'WAPAUSE', 'WARATE', 'WAAGENT', 'WABIZAGENT', 'WAANN']) { if (window[k]) { try { window[k].init(ctx); } catch (e) { console.error('[' + k + ']', e); } } } }
   if (window.WAACC) {
     try { WAACC.init({ bot, api, toast, esc, dialog }); }
     catch (e) { console.error('[wa-accounts]', e); }
@@ -2567,6 +2567,8 @@ async function renderWebConsole() {
     accounts: () => window.WAACC && WAACC.open(),
     snippets: () => window.LBSNIPS && LBSNIPS.manage(),
     commands: () => window.LBCMDS && LBCMDS.open(bot),
+    announce: () => window.WAANN && WAANN.open(),
+    ladybugai: () => window.WAANN && WAANN.openAI(),
     newchat: () => click('#waNew'),
     starred: () => click('#waStarBtn'),
     profile: () => click('#waProfBtn'),
