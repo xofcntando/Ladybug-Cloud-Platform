@@ -220,7 +220,7 @@
     bar.setAttribute('aria-label', 'Console');
     var ic = function (d) { return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
     bar.innerHTML =
-      '<button type="button" data-b="chats" class="on"><i>' + ic('<path d="M20 4H4a1 1 0 0 0-1 1v15l4-3h13a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/>') + '</i><span>Chats</span></button>' +
+      '<button type="button" data-b="chats" class="on"><i>' + ic('<path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6.500L7 21.500V18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/><circle cx="9" cy="11" r="1.200" fill="currentColor" stroke="none"/><circle cx="15" cy="11" r="1.200" fill="currentColor" stroke="none"/>') + '</i><span>Chats</span></button>' +
       '<button type="button" data-b="stories"><i>' + ic('<circle cx="12" cy="12" r="8" stroke-dasharray="3.2 2.6"/><circle cx="12" cy="12" r="3.2"/>') + '</i><span>Status</span></button>' +
       '<button type="button" data-b="features" class="waf-mid"><i>' + ic('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>') + '</i><span>Features</span></button>' +
       '<button type="button" data-b="radar"><i>' + ic('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 5-5"/>') + '</i><span>Radar</span><em id="wafRadN" hidden></em></button>' +

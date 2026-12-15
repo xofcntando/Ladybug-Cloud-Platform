@@ -194,6 +194,7 @@
     kbd: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-9 3h2v2h-2zm0 3h2v2h-2zM8 8h2v2H8zm0 3h2v2H8zM6 14h12v2H6zm10-3h2v2h-2zm0-3h2v2h-2z"/></svg>',
     fmt: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M9 4v3h2.200l-2.400 10H6v3h8v-3h-2.200l2.400-10H17V4z"/></svg>',
   };
+  if (window.LBICONS) { ICON.send = LBICONS.main.send; ICON.search = LBICONS.main.search; ICON.mic = LBICONS.svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>' + LBICONS.spot(12, 8, 1)); }
   const players = new Map(); // message id -> { audio, speed } (kept outside the DOM so a repaint never cuts playback)
   const BARS = 34;
   function barsFor(id) {
