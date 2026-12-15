@@ -52,6 +52,7 @@ const audit = require('./lib/audit');
 const accountdata = require('./lib/accountdata');
 const ladybugAgent = require('./lib/ladybug-agent');
 const waAi = require('./lib/wa-ai');
+const insights = require('./lib/insights');
 const { securityHeaders, rateLimit } = require('./lib/security');
 
 // Bot lifecycle events are already emitted on the shared bus for webhooks; mirror them into
@@ -1448,6 +1449,21 @@ function referralTick() {
   }
   if (changed) db.save();
 }
+
+// ---------------------------------------------------------------- insights (Command Center)
+/**
+ * One read-only call that feeds the whole Command Center: fleet health score,
+ * 24h uptime series, 14-day activity series, alerts and usage. Nothing here
+ * writes, and no session id or env value is ever included.
+ */
+app.get('/api/insights', requireAuth, (req, res) => {
+  try {
+    res.json(insights.overview(req.user));
+  } catch (e) {
+    console.error('[insights]', e.message);
+    res.status(500).json({ error: 'Could not build insights right now.' });
+  }
+});
 
 // ---------------------------------------------------------------- user bots
 app.get('/api/bots', requireAuth, (req, res) => {

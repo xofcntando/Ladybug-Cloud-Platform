@@ -242,6 +242,7 @@ const routes = {
   '/login': renderLogin,
   '/register': renderRegister,
   '/dashboard': renderDashboard,
+  '/command': renderCommandCenter,
   '/plans': renderPlans,
   '/status': renderStatus,
   '/admin': renderAdmin,
@@ -337,21 +338,28 @@ function renderNav() {
   if (state.user) {
     const coins = state.billing ? (state.billing.totalCoins != null ? state.billing.totalCoins : state.billing.coins) : state.user.coins || 0;
     el.innerHTML = `
+      <a href="#/command" class="nav-link hide-sm">Command</a>
       <a href="#/dashboard" class="nav-link hide-sm">Dashboard</a>
       <a href="#/plans" class="nav-link hide-sm">Plan</a>
-      <a href="#/parental" class="nav-link hide-sm">Parental Guide</a>
-      <a href="#/business" class="nav-link hide-sm">Business Guard</a>
       <a href="#/activity" class="nav-link hide-sm">Activity</a>
-      <a href="#/mail" class="nav-link hide-sm">Mail</a>
-      <a href="#/storage" class="nav-link hide-sm">Storage</a>
-      <a href="#/pay" class="nav-link hide-sm">Pay</a>
-      <a href="#/support" class="nav-link hide-sm">Contact admin</a>
-      <a href="#/feedback" class="nav-link hide-sm">Feedback</a>
-      <a href="#/settings" class="nav-link hide-sm">Settings</a>
-      <a href="#/security" class="nav-link hide-sm">Security</a>
-      <a href="#/developers" class="nav-link hide-sm">Developers</a>
-      <a href="#/status" class="nav-link hide-sm">Status</a>
-      ${state.user.isAdmin ? '<a href="#/admin" class="nav-link hide-sm">Admin</a>' : ''}
+      <details class="nav-more hide-sm" id="navMore">
+        <summary class="nav-link">More <span class="nav-caret">&#9662;</span></summary>
+        <div class="nav-more-menu">
+          <a href="#/web">WhatsApp console</a>
+          <a href="#/storage">Storage</a>
+          <a href="#/pay">Pay & coins</a>
+          <a href="#/parental">Parental Guide</a>
+          <a href="#/business">Business Guard</a>
+          <a href="#/mail">Mail</a>
+          <a href="#/support">Contact admin</a>
+          <a href="#/feedback">Feedback</a>
+          <a href="#/security">Security</a>
+          <a href="#/developers">Developers</a>
+          <a href="#/status">Status</a>
+          <a href="#/settings">Settings</a>
+          ${state.user.isAdmin ? '<a href="#/admin">Admin</a>' : ''}
+        </div>
+      </details>
       <span class="nav-sep hide-sm"></span>
       <button class="act-chip" id="navPalBtn" type="button" title="Search everything (Ctrl+K)" aria-label="Open command palette"><span aria-hidden="true">&#128269;</span><kbd class="pal-kbd">Ctrl K</kbd></button>
       <a href="#/activity" class="act-chip" id="navActBell" title="Activity"><span aria-hidden="true">&#128276;</span><span class="msg-n" id="navActN" style="display:none">0</span></a>
@@ -1072,6 +1080,15 @@ function renderTwoFactorStep(r) {
 }
 
 /* ---------------------------------------------------------------- dashboard */
+/* ------------------------------------------------------- command center */
+// The advanced dashboard lives in aurora.js; this is just the route shim so the
+// router, the nav and the palette all agree on one entry point.
+async function renderCommandCenter() {
+  if (!state.user) return (location.hash = '#/login');
+  if (window.LBAURORA && window.LBAURORA.render) return window.LBAURORA.render(state.user);
+  return renderDashboard();
+}
+
 async function renderDashboard() {
   if (!state.user) return (location.hash = '#/login');
 

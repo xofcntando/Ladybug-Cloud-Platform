@@ -6,6 +6,22 @@ Built by **Ntandomods** · Deployable on **Render** in one click.
 
 ---
 
+## 🌌 Aurora — advanced UI & Command Center
+
+The console now ships with **Aurora**, a second design layer and a new home page.
+
+**`#/command` — the Command Center** answers three questions in one screen. *Is my fleet healthy?* A 0–100 score with a letter grade, built from six weighted factors (uptime 35, bots online 20, stability 15, sessions 10, memory 10, security 10) — and a brand-new account is not punished for having no samples yet. *What changed?* A 24-hour aggregated uptime area chart and a 14-day activity bar chart, both drawn by hand on a canvas with no chart library. *What should I do next?* A prioritised alert list — missing session, crash, stopped bot, memory pressure, low uptime, trial ending, low coins, usage near the cap, 2FA off — each with a link that goes straight to the screen that fixes it.
+
+Around that: per-bot fleet cards with status pills and uptime bars, a live activity feed, this month's usage meters, six quick actions, fleet-wide **Start all / Restart all / Stop all** (reusing the existing bulk endpoint) and a **JSON export** of the whole payload. A **Live** toggle refreshes every 30 seconds, but only while the tab is visible and the route is still `#/command`.
+
+**Theme Studio** — six accent gradients, compact/comfort density and a reduced-motion switch, saved per device and applied before first paint on every page. Aurora keeps its own accent variables instead of reusing `--brand`, so a seasonal site theme (the Christmas red) cannot turn the health ring into a warning colour, while buttons still follow the theme.
+
+**Keyboard** — `Ctrl`/`⌘ K` for the palette (which now lists the Command Center), `g` then `c`/`d`/`w`/`p`/`a`/`s`/`y` to jump, `?` for the list. The account nav gained a native `<details>` **More** menu instead of pushing a dozen links off-screen.
+
+Everything is one read-only call — `GET /api/insights` — which never writes, never spawns a process, and never includes a session id, environment value or token. Full write-up in **[AURORA.md](AURORA.md)**.
+
+---
+
 ## ✨ Features
 
 | Area | What you get |

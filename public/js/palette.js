@@ -17,6 +17,7 @@
   var MOD = isMac ? '⌘' : 'Ctrl';
 
   var PAGES = [
+    { label: 'Command Center', sub: 'Fleet health, alerts and charts', href: '#/command', icon: '🧭', keys: 'command center dashboard insights health score overview aurora' },
     { label: 'Dashboard', sub: 'Your bots and wallet', href: '#/dashboard', icon: '🏠', keys: 'home bots wallet' },
     { label: 'WhatsApp console', sub: 'Chats, groups, status', href: '#/web', icon: '💬', keys: 'whatsapp web chat messages' },
     { label: 'Storage', sub: 'Your drive and uploads', href: '#/storage', icon: '🗂', keys: 'drive files upload' },
