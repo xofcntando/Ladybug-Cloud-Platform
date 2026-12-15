@@ -1732,7 +1732,7 @@ async function renderWebConsole() {
   const dayLabel = (t) => { const d = new Date(t * 1000); const n = new Date(); return d.toDateString() === n.toDateString() ? hhmm(t) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
   const TICK1 = '<svg viewBox="0 0 16 11" width="16" height="11"><path fill="currentColor" d="M11.1.7 4.800 8.200 2 5.500.9 6.600l3.900 3.900L12.300 1.800z"/></svg>';
   const TICK2 = '<svg viewBox="0 0 16 11" width="16" height="11"><path fill="currentColor" d="m15.01 1.7-.9-.7a.4.4 0 0 0-.6.1L8.700 7.400a.4.4 0 0 1-.6 0L7.500 6.800l-.9 1 1.100 1.100c.4.4 1 .4 1.400 0l5.800-6.600a.4.4 0 0 0 .1-.6zM10.600 1.100l-.9-.7a.4.4 0 0 0-.6.1L4.800 6.600a.4.4 0 0 1-.6 0L1.900 4.300a.4.4 0 0 0-.6 0l-.8.9a.4.4 0 0 0 0 .6l3.100 3.100c.4.4 1 .4 1.400 0l5.700-6.700a.4.4 0 0 0 0-.6z"/></svg>';
-  const tick = (m) => (m.fromMe ? `<span class="wa-tick ${m.status === 'read' ? 'read' : ''}">${m.status === 'delivered' || m.status === 'read' ? TICK2 : TICK1}</span>` : '');
+  const tick = (m) => (m.status === 'pending' ? '<span class="wa-tick wa-pending" title="Waiting for connection">🕓</span>' : m.fromMe ? `<span class="wa-tick ${m.status === 'read' ? 'read' : ''}">${m.status === 'delivered' || m.status === 'read' ? TICK2 : TICK1}</span>` : '');
   const icon = { image: '🖼', video: '🎬', voice: '🎤', audio: '🎵', document: '📄', sticker: '✨', contact: '👤', location: '📍', poll: '📊' };
 
   /* ---- per-bot preferences kept in this browser only (pins, archive, mute, stars, sounds) ---- */
@@ -2620,6 +2620,14 @@ async function renderWebConsole() {
       const jid = S.jid;
       api(`${base}/messages?jid=${encodeURIComponent(jid)}&limit=100`).then((r) => { if (S.jid === jid) { S.msgs = r.messages; paintThread(false); } }).catch(() => {});
     }
+  };
+
+  // used by the offline outbox: redraw the open thread (queued messages show with a clock)
+  window.__lbRefreshThread = () => {
+    if (!S.jid) return;
+    const jid = S.jid;
+    api(`${base}/messages?jid=${encodeURIComponent(jid)}&limit=100`).then((r) => { if (S.jid === jid) { S.msgs = r.messages; paintThread(true); } }).catch(() => {});
+    loadChats();
   };
 
   // live updates
