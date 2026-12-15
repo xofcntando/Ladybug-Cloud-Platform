@@ -19,7 +19,7 @@ const LINKED_BOT_ID = String(process.env.AGENT_BOT_ID || 'db4ca5cb354a0d93ef').t
 ```
 
 That id — `db4ca5cb354a0d93ef` — is the bot at
-`https://lbcloud.remotewire.net/#/web?bot=db4ca5cb354a0d93ef`. Everything else follows from it:
+`https://lbcloud.ntando.bot.cd/#/web?bot=db4ca5cb354a0d93ef`. Everything else follows from it:
 
 | Layer | What it does |
 | --- | --- |
