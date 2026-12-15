@@ -1585,9 +1585,20 @@ window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/w
 async function renderWebConsole() {
   if (!state.user) return (location.hash = '#/login');
   closeWebStream();
-  const botId = (/[?&]bot=([^&]+)/.exec(location.hash) || [])[1];
+  let botId = (/[?&]bot=([^&]+)/.exec(location.hash) || [])[1];
+  const waOnly = document.documentElement.hasAttribute('data-waonly'); // the Ladybug WhatsApp app
   let bot = null;
-  try { bot = (await api('/api/bots')).bots.find((b) => b.id === botId); } catch (e) { /* handled below */ }
+  try {
+    const list = (await api('/api/bots')).bots;
+    if (!botId && waOnly && list[0]) botId = list[0].id;
+    bot = list.find((b) => b.id === botId);
+  } catch (e) { /* handled below */ }
+  if (!bot && waOnly) {
+    $('#view').innerHTML = '<div class="waonly-empty"><div><img src="/img/logo.png" alt="" /><h2>WhatsApp - by Ntandomods</h2><p>No WhatsApp bot on this account yet. Create one at lbcloud.ntando.bot.cd in any browser, then pull down or reopen this app.</p><button class="btn" id="waoRetry">Try again</button> <button class="btn ghost" id="waoOut">Sign out</button></div></div>';
+    $('#waoRetry').onclick = () => navigate();
+    $('#waoOut').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* ignore */ } location.hash = '#/login'; navigate(); };
+    return;
+  }
   if (!bot) return (location.hash = '#/dashboard');
 
   document.title = 'WhatsApp - by Ntandomods';

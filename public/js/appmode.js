@@ -28,7 +28,7 @@
   var VIA_PHONE_WEB = false;
 
   function detect() {
-    var wrapper = /LadybugCloudApp/.test(navigator.userAgent);
+    var wrapper = /LadybugCloudApp|LadybugWA/.test(navigator.userAgent);
     try {
       if (/[?&]app=1\b/.test(location.search)) return true;
       if (/[?&]app=0\b/.test(location.search)) return false;

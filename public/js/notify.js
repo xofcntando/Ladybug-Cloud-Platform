@@ -110,7 +110,7 @@
         resolve();
       }
       // the desktop and iOS shells use plain Notifications (their webviews have no push service worker)
-      var native = /LadybugDesktop|LadybugIOS/.test(navigator.userAgent || '');
+      var native = /LadybugDesktop|LadybugIOS|LadybugWA/.test(navigator.userAgent || '');
       if (!native && navigator.serviceWorker && navigator.serviceWorker.ready) {
         navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, opts); }).then(resolve, fallback);
       } else fallback();
