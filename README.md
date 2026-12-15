@@ -6,6 +6,20 @@ Built by **Ntandomods** · Deployable on **Render** in one click.
 
 ---
 
+## 🚀 Roadmap 2027 — admin-gated features
+
+Two features ship in this codebase but stay **locked for everyone** until an admin
+activates them from the admin panel. Activating defaults to **demonstration** mode,
+which runs on real account data but performs no actions.
+
+| Feature | What it does | Ships |
+|---|---|---|
+| 🔮 **Aurora Forecast** | Predictive incident AI — scores every bot 0–100 for the chance it goes down in the next 24h, with named drivers | 2027-01-15 |
+| 🛠️ **Auto-Heal** | Self-healing runtime — crash-loop detection, 1→5→15→45 min backoff, escalation to the owner | 2027-03-01 |
+
+See **[ROADMAP_2027.md](ROADMAP_2027.md)** for the state machine, the API, the
+scoring model and the playbook.
+
 ## 🌌 Aurora — advanced UI & Command Center
 
 The console now ships with **Aurora**, a second design layer and a new home page.

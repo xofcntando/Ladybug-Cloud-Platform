@@ -18,6 +18,7 @@
 
   var PAGES = [
     { label: 'Command Center', sub: 'Fleet health, alerts and charts', href: '#/command', icon: '🧭', keys: 'command center dashboard insights health score overview aurora' },
+    { label: 'Roadmap 2027', sub: 'Forecast and Auto-Heal previews', href: '#/roadmap', icon: '🚀', keys: 'roadmap 2027 forecast autoheal auto heal release upcoming demo locked' },
     { label: 'Dashboard', sub: 'Your bots and wallet', href: '#/dashboard', icon: '🏠', keys: 'home bots wallet' },
     { label: 'WhatsApp console', sub: 'Chats, groups, status', href: '#/web', icon: '💬', keys: 'whatsapp web chat messages' },
     { label: 'Storage', sub: 'Your drive and uploads', href: '#/storage', icon: '🗂', keys: 'drive files upload' },

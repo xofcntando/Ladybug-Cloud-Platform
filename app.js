@@ -53,6 +53,7 @@ const accountdata = require('./lib/accountdata');
 const ladybugAgent = require('./lib/ladybug-agent');
 const waAi = require('./lib/wa-ai');
 const insights = require('./lib/insights');
+const releases = require('./lib/releases');
 const { securityHeaders, rateLimit } = require('./lib/security');
 
 // Bot lifecycle events are already emitted on the shared bus for webhooks; mirror them into
@@ -1462,6 +1463,70 @@ app.get('/api/insights', requireAuth, (req, res) => {
   } catch (e) {
     console.error('[insights]', e.message);
     res.status(500).json({ error: 'Could not build insights right now.' });
+  }
+});
+
+// ------------------------------------------------------ 2027 roadmap features
+/**
+ * Two features ship in the code but stay locked until an admin activates them.
+ *
+ * Read endpoints are open to any signed-in user so the roadmap can be teased,
+ * but they only ever return the public projection for a locked feature — the
+ * activation history and admin usernames stay behind /api/admin/releases.
+ *
+ * The feature endpoints return 403 while locked, so the UI cannot be tricked
+ * into rendering data a user is not entitled to by calling the API directly.
+ */
+app.get('/api/releases', requireAuth, (req, res) => {
+  res.json(releases.publicOverview());
+});
+
+app.get('/api/releases/forecast', requireAuth, (req, res) => {
+  if (!releases.isEnabled('forecast')) {
+    return res.status(403).json({ error: 'Aurora Forecast is not activated yet.', locked: true });
+  }
+  try {
+    res.json(releases.forecast(req.user));
+  } catch (e) {
+    console.error('[releases:forecast]', e.message);
+    res.status(500).json({ error: 'Could not build the forecast right now.' });
+  }
+});
+
+app.get('/api/releases/autoheal', requireAuth, (req, res) => {
+  if (!releases.isEnabled('autoheal')) {
+    return res.status(403).json({ error: 'Auto-Heal is not activated yet.', locked: true });
+  }
+  try {
+    res.json(releases.autoheal(req.user));
+  } catch (e) {
+    console.error('[releases:autoheal]', e.message);
+    res.status(500).json({ error: 'Could not build the Auto-Heal plan right now.' });
+  }
+});
+
+app.get('/api/admin/releases', requireAdmin, (req, res) => {
+  res.json(releases.adminOverview());
+});
+
+app.post('/api/admin/releases/:id/activate', requireAdmin, (req, res) => {
+  try {
+    const demo = req.body && req.body.demo;
+    const out = releases.setState(req.params.id, { enabled: true, demo }, req.user);
+    console.log(`[releases] ${req.user.username} activated ${out.id} in ${out.state} mode`);
+    res.json({ ok: true, feature: out });
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+app.post('/api/admin/releases/:id/deactivate', requireAdmin, (req, res) => {
+  try {
+    const out = releases.setState(req.params.id, { enabled: false }, req.user);
+    console.log(`[releases] ${req.user.username} deactivated ${out.id}`);
+    res.json({ ok: true, feature: out });
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
   }
 });
 

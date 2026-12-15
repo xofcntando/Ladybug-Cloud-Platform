@@ -243,6 +243,7 @@ const routes = {
   '/register': renderRegister,
   '/dashboard': renderDashboard,
   '/command': renderCommandCenter,
+  '/roadmap': renderRoadmap,
   '/plans': renderPlans,
   '/status': renderStatus,
   '/admin': renderAdmin,
@@ -345,6 +346,7 @@ function renderNav() {
       <details class="nav-more hide-sm" id="navMore">
         <summary class="nav-link">More <span class="nav-caret">&#9662;</span></summary>
         <div class="nav-more-menu">
+          <a href="#/roadmap">Roadmap 2027</a>
           <a href="#/web">WhatsApp console</a>
           <a href="#/storage">Storage</a>
           <a href="#/pay">Pay & coins</a>
@@ -1087,6 +1089,12 @@ async function renderCommandCenter() {
   if (!state.user) return (location.hash = '#/login');
   if (window.LBAURORA && window.LBAURORA.render) return window.LBAURORA.render(state.user);
   return renderDashboard();
+}
+
+async function renderRoadmap() {
+  if (!state.user) return (location.hash = '#/login');
+  if (window.LBROADMAP && window.LBROADMAP.render) return window.LBROADMAP.render(state.user);
+  $('#view').innerHTML = '<div class="app"><div class="wrap"><p>Roadmap unavailable — reload the page.</p></div></div>';
 }
 
 async function renderDashboard() {
@@ -3451,6 +3459,7 @@ const ADMIN_GROUPS = [
   { id: 'money', icon: '💳', label: 'Money', tabs: [['payments', 'Payments']] },
   { id: 'feedback', icon: '💡', label: 'Feedback', tabs: [['features', 'Feature requests'], ['ratings', 'App ratings']] },
   { id: 'appearance', icon: '🎨', label: 'Appearance', tabs: [['themes', 'Site themes']] },
+  { id: 'roadmap', icon: '🚀', label: 'Roadmap', tabs: [['releases', '2027 releases']] },
   { id: 'security', icon: '🛡', label: 'Security', tabs: [['audit', 'Audit log']] },
 ];
 
@@ -3528,6 +3537,7 @@ function adminTabs() {
   if (state.adminTab === 'ratings') adminRatings(body);
   if (state.adminTab === 'audit') adminAudit(body);
   if (state.adminTab === 'themes') adminThemes(body);
+  if (state.adminTab === 'releases') adminReleases(body);
 }
 
 /* ---------------------------------------------------------------- admin audit log */
@@ -4676,3 +4686,80 @@ async function adminThemes(el) {
     catch (e) { toast(e.message, 'err'); }
   };
 }
+
+/* ------------------------------------------------- 2027 roadmap: admin switch */
+/**
+ * The only place either 2027 feature can be switched on. Two decisions per
+ * feature: whether it is on, and whether it runs as a demonstration or live.
+ * Activation defaults to demo so a feature never starts acting for real just
+ * because someone clicked "activate".
+ */
+async function adminReleases(el) {
+  el.innerHTML = '<div class="empty">Loading...</div>';
+  let d;
+  try { d = await api('/api/admin/releases'); }
+  catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+
+  const card = (f) => {
+    const on = f.state !== 'locked';
+    const badge = f.state === 'live' ? '<span class="badge badge-running">Live</span>'
+      : f.state === 'demo' ? '<span class="badge">Demo</span>'
+      : '<span class="badge">Locked</span>';
+    const meta = on
+      ? `Activated by <b>${esc(f.activatedBy || '—')}</b> ${f.activatedAt ? new Date(f.activatedAt).toLocaleString() : ''}`
+      : `Releases ${esc(f.releaseDate)} · ${f.daysLeft > 0 ? f.daysLeft + ' days to go' : 'release date reached'}`;
+    const hist = (f.history || []).slice(-6).reverse().map((h) =>
+      `<li><span>${new Date(h.at).toLocaleString()}</span> <b>${esc(h.by || '—')}</b> ${esc(h.action)}</li>`).join('');
+    return `
+    <div class="rm-adm-card">
+      <div class="rm-adm-head">
+        <div class="rm-adm-emoji">${f.emoji}</div>
+        <div style="flex:1;min-width:0">
+          <h3 style="margin:0 0 2px">${esc(f.name)}</h3>
+          <p style="margin:0;font-size:12.5px;color:var(--muted)">${esc(f.tagline)}</p>
+        </div>
+        ${badge}
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:12px 0">${esc(f.summary)}</p>
+      <div class="rm-adm-meta">${meta}</div>
+      <div class="rm-adm-actions">
+        ${on
+          ? `<button class="btn btn-sm" data-rev="${f.id}">${f.demo ? 'Go live' : 'Back to demo'}</button>
+             <button class="btn btn-sm btn-danger" data-off="${f.id}">Deactivate</button>`
+          : `<button class="btn btn-sm btn-primary" data-on="${f.id}">Activate (demo)</button>
+             <button class="btn btn-sm" data-live="${f.id}">Activate live</button>`}
+      </div>
+      ${hist ? `<details class="rm-adm-hist"><summary>Activation history</summary><ul>${hist}</ul></details>` : ''}
+    </div>`;
+  };
+
+  el.innerHTML = `
+    <div class="rm-adm">
+      <div class="rm-banner" style="margin-top:0">
+        <b>Held back on purpose.</b> Both features are built, tested and shipped in the code.
+        They stay locked for every user until you activate them here. Activating defaults to
+        <b>demonstration</b> mode, which runs on real account data but performs no actions.
+      </div>
+      <div class="rm-adm-grid">${d.features.map(card).join('')}</div>
+      <p style="font-size:12px;color:var(--faint);margin-top:14px">
+        ${d.active} of ${d.total} activated. Changes take effect immediately for every signed-in user.
+      </p>
+    </div>`;
+
+  const act = async (id, path, body) => {
+    try {
+      await api(`/api/admin/releases/${id}/${path}`, { method: 'POST', body: JSON.stringify(body || {}) });
+      toast('Roadmap updated', 'ok');
+      adminReleases(el);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+
+  el.querySelectorAll('[data-on]').forEach((b) => { b.onclick = () => act(b.dataset.on, 'activate', { demo: true }); });
+  el.querySelectorAll('[data-live]').forEach((b) => { b.onclick = () => act(b.dataset.live, 'activate', { demo: false }); });
+  el.querySelectorAll('[data-off]').forEach((b) => { b.onclick = () => act(b.dataset.off, 'deactivate'); });
+  el.querySelectorAll('[data-rev]').forEach((b) => {
+    const f = d.features.find((x) => x.id === b.dataset.rev);
+    b.onclick = () => act(b.dataset.rev, 'activate', { demo: !f.demo });
+  });
+}
+
