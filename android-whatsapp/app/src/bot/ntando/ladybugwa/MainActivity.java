@@ -150,6 +150,15 @@ public class MainActivity extends Activity {
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { /* nothing can open it */ }
             return true;
         }
+        @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            // Data Saver: the app only talks to our own site. Third-party hosts (web fonts, trackers) are blocked.
+            Uri u = r.getUrl();
+            String sc = u.getScheme() == null ? "" : u.getScheme();
+            if ((sc.equals("https") || sc.equals("http")) && u.getHost() != null && !HOST.equalsIgnoreCase(u.getHost()) && !u.getHost().endsWith("whatsapp.net") && !u.getHost().endsWith("whatsapp.com")) {
+                return new android.webkit.WebResourceResponse("text/plain", "utf-8", new java.io.ByteArrayInputStream(new byte[0]));
+            }
+            return super.shouldInterceptRequest(v, r);
+        }
         @Override public void onPageStarted(WebView v, String url, Bitmap f) {
             v.evaluateJavascript(POLYFILL, null);
         }

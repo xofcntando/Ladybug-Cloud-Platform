@@ -153,6 +153,40 @@
     }).catch(function () {});
   }
 
+
+  /* ------------------------------------------------------------ Data Saver (our own site only) */
+  function saverOn() { try { return localStorage.getItem('lb_datasaver') !== '0'; } catch (e) { return true; } }
+  function metered() { var c = navigator.connection; return !(c && (c.type === 'wifi' || c.type === 'ethernet')); }
+  function saving() { return saverOn() && metered(); }
+  function stats() {
+    var day = new Date().toDateString(), st = null;
+    try { st = JSON.parse(localStorage.getItem('lb_dstats') || 'null'); } catch (e) { /* ignore */ }
+    if (!st || st.day !== day) st = { day: day, used: 0, saved: 0, av: 0 };
+    return st;
+  }
+  function addStat(k, n) { try { var st = stats(); st[k] += n; localStorage.setItem('lb_dstats', JSON.stringify(st)); } catch (e) { /* ignore */ } }
+  var TTL = { chats: 15000, messages: 8000, info: 20000, profile: 300000, privacy: 300000, blocklist: 300000, 'history-status': 300000, group: 120000 };
+  function fresh(u) {
+    var m = /\/web\/([a-z-]+)$/.exec(u.pathname), name = m && m[1];
+    if (!name) return Promise.resolve(null);
+    if (name === 'presence') return Promise.resolve(jsonResponse({}));          // "online/typing" pings cost data for little value
+    var ttl = TTL[name], cacheFirst = name === 'avatar' || name === 'media';
+    if (!ttl && !cacheFirst) return Promise.resolve(null);
+    return kvGet(key(u)).then(function (hit) {
+      if (hit && (cacheFirst || Date.now() - hit.at < ttl)) {
+        addStat('saved', hit.text.length);
+        return decorate(u, hit.text).then(function (t) { return new Response(t, { status: 200, headers: { 'Content-Type': hit.type || 'application/json' } }); });
+      }
+      if (name === 'avatar') { var st = stats(); if (st.av >= 40) return jsonResponse({}); addStat('av', 1); }
+      return null;
+    });
+  }
+  window.LBSAVER = {
+    on: saverOn,
+    set: function (v) { try { localStorage.setItem('lb_datasaver', v ? '1' : '0'); } catch (e) { /* ignore */ } },
+    stats: stats,
+  };
+
   /* ------------------------------------------------------------ GET with fallback */
   function fromCache(u) {
     return kvGet(key(u)).then(function (hit) {
@@ -166,6 +200,7 @@
     var type = res.headers.get('content-type') || '';
     if (!/json|text/.test(type)) return;
     res.clone().text().then(function (text) {
+      addStat('used', text.length);
       if (text.length > MAX_BODY) return;
       if (u.pathname === '/api/auth/me') {
         var id = ''; try { id = (JSON.parse(text).user || {}).id || ''; } catch (e) { /* ignore */ }
@@ -188,7 +223,12 @@
       });
     };
     if (navigator.onLine === false) return useSaved(new TypeError('You are offline'));
-    return withTimeout(nativeFetch(input, init), TIMEOUT).then(function (res) {
+    if (saving()) {
+      if (/\/web\/messages$/.test(u.pathname) && u.searchParams.get('limit') === '100') { u.searchParams.set('limit', '40'); input = u.pathname + u.search; }
+      return fresh(u).then(function (hit) { return hit || network(); });
+    }
+    return network();
+    function network() { return withTimeout(nativeFetch(input, init), TIMEOUT).then(function (res) {
       if (res.status === 502 || res.status === 503 || res.status === 504) return useSaved(new TypeError('Server unavailable'));
       if (res.ok) {
         save(u, res);
@@ -204,7 +244,7 @@
         }
       }
       return res;
-    }, useSaved);
+    }, useSaved); }
   }
 
   /* ------------------------------------------------------------ writes */
@@ -226,6 +266,7 @@
     var isSend = /\/web\/send$/.test(u.pathname) && method === 'POST';
     var body = isSend ? readBody(input, init) : null;
     var isLogout = u.pathname === '/api/auth/logout';
+    if (QUIET.test(u.pathname) && /\/typing$/.test(u.pathname) && saving()) return Promise.resolve(jsonResponse({ ok: true }));
     var fail = function () {
       if (QUIET.test(u.pathname)) return Promise.resolve(jsonResponse({ ok: true, offline: true }));
       if (isSend && body && body.jid && typeof body.text === 'string' && body.text) return queueSend(u, body);
@@ -259,6 +300,24 @@
   }, 15000);
   if (navigator.onLine === false) setOffline(true);
   else setTimeout(function () { getOutbox().then(function (l) { if (l.length) flush(); }); }, 2500);
+
+
+  /* ------------------------------------------------------------ Data Saver switch in Profile & settings */
+  function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function injectSaver() {
+    var prof = document.getElementById('waProfile');
+    if (!prof || prof.hidden || prof.querySelector('.lb-saver-row')) return;
+    var head = prof.querySelector('.wa-prof-head');
+    if (!head) return;
+    var st = stats(), row = document.createElement('div');
+    row.className = 'lb-saver-row';
+    row.innerHTML = '<label><span><b>Data Saver</b><small>Keeps mobile data use low: smaller chat pages, saved copies reused, photos and media only when you tap. ' +
+      'Only affects this app and our site. Turns itself off on Wi-Fi.</small></span><input type="checkbox" id="lbSaverChk"' + (saverOn() ? ' checked' : '') + '></label>' +
+      '<p>Today: used ' + kb(st.used) + ' of app data, saved about ' + kb(st.saved) + '.</p>';
+    head.insertAdjacentElement('afterend', row);
+    row.querySelector('#lbSaverChk').onchange = function (e) { window.LBSAVER.set(e.target.checked); };
+  }
+  new MutationObserver(injectSaver).observe(document.documentElement, { childList: true, subtree: true });
 
   window.LBOFF = {
     isOffline: function () { return offline; },
