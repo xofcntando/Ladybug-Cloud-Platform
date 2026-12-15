@@ -686,6 +686,26 @@
     }
   });
 
+  /* ------------------------------------------------------- nav "More" menu */
+
+  // <details> gives us the open/close behaviour for free, but it does not
+  // dismiss itself when you click elsewhere or pick a link. Wire that up once.
+  document.addEventListener('click', function (e) {
+    var more = document.getElementById('navMore');
+    if (!more || !more.open) return;
+    if (more.contains(e.target)) {
+      if (e.target.closest('.nav-more-menu a')) more.open = false;
+      return;
+    }
+    more.open = false;
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var more = document.getElementById('navMore');
+    if (more && more.open) { more.open = false; more.querySelector('summary').focus(); }
+  });
+
   /* --------------------------------------------------------------- boot */
 
   applyPrefs();

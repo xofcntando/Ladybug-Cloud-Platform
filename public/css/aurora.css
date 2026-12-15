@@ -111,9 +111,15 @@ body[data-page="/command"]::after {
 
 /* Nav: the account nav now carries a dozen links. Let it scroll sideways
    instead of pushing the last item off-screen, and hide the scrollbar. */
-.nav-links { overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; max-width: 100%; }
-.nav-links::-webkit-scrollbar { display: none; }
+/* No overflow clipping here on purpose: the "More" dropdown is absolutely
+   positioned and would be cut off by an overflow container. Only five links
+   live at the top level now, so there is nothing to scroll. */
 .nav-inner { min-width: 0; }
+.nav-links { min-width: 0; }
+@media (max-width: 720px) {
+  .nav-links { gap: 0; }
+  .nav-link { padding: 7px 7px; font-size: 12.5px; }
+}
 @media (max-width: 1240px) {
   .nav-link { padding: 8px 9px; font-size: 13px; }
 }
@@ -669,6 +675,9 @@ input:focus, select:focus, textarea:focus {
   display: grid;
   gap: 1px;
   z-index: 60;
+  max-height: min(70vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: aur-rise 160ms ease both;
 }
 .nav-more-menu a {
