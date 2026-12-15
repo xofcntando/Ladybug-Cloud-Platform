@@ -17,6 +17,9 @@
   const L = (o) => Object.assign({ mode: 'light', doodle: 0.06, banner: o.panel }, o);
   const sysDarkEarly = () => !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
   const THEMES = {
+    /* Ladybug signature style: WhatsApp's layout, our own colours, spots and rounder bubbles. */
+    ladybugstyle: D({ name: 'Ladybug', bg: '#120a0b', panel: '#201214', panel2: '#2a191c', hover: '#201214', active: '#331f23', line: '#2b1b1e', text: '#fdf1ef', muted: '#b39594', accent: '#ff4d4d', accent2: '#ff7a6b', in: '#2a191c', out: '#b3202b', chat: '#0d0607', rail: '#120a0b', link: '#ffb4a8', banner: '#1c1012', doodle: 0 }),
+    ladybugstylelight: L({ name: 'Ladybug Light', bg: '#ffffff', panel: '#fdeeee', panel2: '#fadfdd', hover: '#fff5f4', active: '#fadfdd', line: '#f6dcda', text: '#2a1214', muted: '#8f6b6b', accent: '#d62828', accent2: '#e5383b', in: '#ffffff', out: '#ffd3cf', chat: '#fff4f2', rail: '#fdeeee', link: '#b3202b', banner: '#fff3d6', doodle: 0 }),
     /* Real WhatsApp colours (dark and light). Default inside the Ladybug WhatsApp app. */
     whatsapp: D({ name: 'WhatsApp', bg: '#111b21', panel: '#202c33', panel2: '#202c33', hover: '#202c33', active: '#2a3942', line: '#222d34', text: '#e9edef', muted: '#8696a0', accent: '#00a884', accent2: '#25d366', in: '#202c33', out: '#005c4b', chat: '#0b141a', rail: '#111b21', link: '#53bdeb', banner: '#182229', doodle: 0.06 }),
     whatsapplight: L({ name: 'WhatsApp Light', bg: '#ffffff', panel: '#f0f2f5', panel2: '#f0f2f5', hover: '#f5f6f6', active: '#e9edef', line: '#e9edef', text: '#111b21', muted: '#667781', accent: '#00a884', accent2: '#008069', in: '#ffffff', out: '#d9fdd3', chat: '#efeae2', rail: '#f0f2f5', link: '#027eb5', banner: '#fff5c4', doodle: 0.08 }),
@@ -50,6 +53,7 @@
   const WALLPAPERS = {
     doodle: { name: 'Doodle', css: null },
     plain: { name: 'Plain', css: null, noDoodle: true },
+    spots: { name: 'Ladybug spots', css: 'radial-gradient(circle at 25% 25%, rgba(0,0,0,.34) 0 7px, transparent 8px), radial-gradient(circle at 75% 75%, rgba(0,0,0,.34) 0 5px, transparent 6px)', size: '64px 64px' },
     dots: { name: 'Dots', css: 'radial-gradient(circle, rgba(128,128,128,.22) 1.3px, transparent 1.8px)', size: '22px 22px' },
     aurora: { name: 'Aurora', css: 'linear-gradient(135deg, rgba(0,210,170,.28), rgba(80,90,255,.24) 55%, rgba(255,80,160,.2))' },
     dusk: { name: 'Dusk', css: 'linear-gradient(160deg, rgba(255,150,80,.26), rgba(130,60,210,.3))' },
