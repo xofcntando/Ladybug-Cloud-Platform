@@ -175,3 +175,8 @@ html[data-waonly] .wa-app[data-theme="light"] .wa-chat:has(.wa-badge:not(.muted)
   html[data-waonly] .wa-main.has-chat ~ * #waNew.wa-fab, html[data-waonly] body.waf-open #waNew.wa-fab { display: none !important; }
   html[data-waonly] .wa-app .wa-top { background: var(--wa-panel); }
 }
+
+/* announcements */
+.lb-ann-post { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.lb-ann-post textarea { width: 100%; border-radius: 8px; border: 1px solid var(--wa-line); background: var(--wa-panel); color: var(--wa-text); padding: 8px; font: inherit; }
+.lb-ann-dot { position: absolute; top: 2px; left: 54%; min-width: 17px; height: 17px; border-radius: 9px; background: #25d366; color: #111b21; font: 700 10.5px/17px Roboto, sans-serif; text-align: center; padding: 0 4px; font-style: normal; }
