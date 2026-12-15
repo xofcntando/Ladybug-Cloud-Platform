@@ -2007,7 +2007,7 @@ async function renderWebConsole() {
     if (m.type === 'sticker' && got) return `<img class="wa-img sticker" src="${got.data}" alt="">`;
     if (m.type === 'image' && got) return `<img class="wa-img" data-zoom="${esc(m.id)}" src="${got.data}" alt="photo">`;
     if (m.type === 'video' && got) return `<video class="wa-vid" src="${got.data}" controls preload="metadata"></video>`;
-    if (m.type === 'voice' && window.WAX) return WAX.voiceHtml(m);
+    if ((m.type === 'voice' || m.type === 'audio') && window.WAX) return WAX.voiceHtml(m);
     if ((m.type === 'audio' || m.type === 'voice') && got) return `<audio class="wa-aud" src="${got.data}" controls></audio>`;
     if (m.type === 'document') {
       return `<div class="wa-doc" data-open="${esc(m.id)}">${WAI2.doc}<div><b>${esc(meta.name || m.text || 'Document')}</b><small>${esc(fmtSize(meta.size))}${got ? ' · tap to save' : ' · tap to download'}</small></div></div>`;

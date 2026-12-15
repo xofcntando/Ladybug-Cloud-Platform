@@ -15,7 +15,11 @@
   /* ================================================================ themes */
   const D = (o) => Object.assign({ mode: 'dark', doodle: 0.04, banner: o.panel }, o);
   const L = (o) => Object.assign({ mode: 'light', doodle: 0.06, banner: o.panel }, o);
+  const sysDarkEarly = () => !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
   const THEMES = {
+    /* Real WhatsApp colours (dark and light). Default inside the Ladybug WhatsApp app. */
+    whatsapp: D({ name: 'WhatsApp', bg: '#111b21', panel: '#202c33', panel2: '#202c33', hover: '#202c33', active: '#2a3942', line: '#222d34', text: '#e9edef', muted: '#8696a0', accent: '#00a884', accent2: '#25d366', in: '#202c33', out: '#005c4b', chat: '#0b141a', rail: '#111b21', link: '#53bdeb', banner: '#182229', doodle: 0.06 }),
+    whatsapplight: L({ name: 'WhatsApp Light', bg: '#ffffff', panel: '#f0f2f5', panel2: '#f0f2f5', hover: '#f5f6f6', active: '#e9edef', line: '#e9edef', text: '#111b21', muted: '#667781', accent: '#00a884', accent2: '#008069', in: '#ffffff', out: '#d9fdd3', chat: '#efeae2', rail: '#f0f2f5', link: '#027eb5', banner: '#fff5c4', doodle: 0.08 }),
     dark: D({ name: 'Ladybug', bg: '#070f28', panel: '#0b1738', panel2: '#101f47', hover: '#0b1738', active: '#101f47', line: '#16264f', text: '#eef3ff', muted: '#8fa4d4', accent: '#2f6bff', accent2: '#38c8ff', in: '#101f47', out: '#2f6bff', chat: '#050a1a', rail: '#070f28', link: '#6fb0ff', banner: '#0b1738' }),
     light: L({ name: 'Daylight', bg: '#ffffff', panel: '#f2f5fb', panel2: '#e8eefb', hover: '#f6f9ff', active: '#e8eefb', line: '#e2e9f6', text: '#0d1b3e', muted: '#5b6b8c', accent: '#2f6bff', accent2: '#1f8fe0', in: '#ffffff', out: '#2f6bff', chat: '#f4f7ff', rail: '#f2f5fb', link: '#1f5fe0', banner: '#f6f9ff' }),
     amoled: D({ name: 'AMOLED', bg: '#000000', panel: '#101012', panel2: '#1b1b1e', hover: '#101012', active: '#1c1c1f', line: '#1a1a1d', text: '#f2f2f3', muted: '#8b8b92', accent: '#00c389', accent2: '#2be58e', in: '#151517', out: '#00634a', chat: '#000000', rail: '#000000', link: '#5bc0ff', banner: '#101012', doodle: 0.03 }),
@@ -58,6 +62,14 @@
     // first run: keep whatever the old light/dark switch had
     try { return localStorage.getItem('wa_theme') === 'light' ? { theme: 'light' } : {}; } catch (e) { return {}; }
   })());
+  // Inside the Ladybug WhatsApp app the default look is real WhatsApp. Runs once; after that the user's own choice wins.
+  try {
+    if (document.documentElement.hasAttribute('data-waonly') && !localStorage.getItem('wa_realwa_v1')) {
+      localStorage.setItem('wa_realwa_v1', '1');
+      const lightNow = look.theme === 'light' || (look.system && !sysDarkEarly());
+      if (look.theme === 'dark' || look.theme === 'light' || look.system) { look.theme = lightNow ? 'whatsapplight' : 'whatsapp'; look.system = false; look.accent = ''; look.outBubble = ''; look.inBubble = ''; store.set(LOOK_KEY, look); }
+    }
+  } catch (e) { /* private mode */ }
   if (!THEMES[look.theme]) look.theme = 'dark';
   if (!WALLPAPERS[look.wallpaper]) look.wallpaper = 'doodle';
 

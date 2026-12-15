@@ -130,6 +130,8 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta && t.themeColor) meta.setAttribute('content', t.themeColor);
     styleEl.textContent = t.customCss || '';
+    // The Ladybug WhatsApp app is a WhatsApp look-alike: no snow, lights, hats, banners or effect toggle there.
+    if (document.documentElement.hasAttribute('data-waonly')) { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch (e) {} return; }
     banner(t.banner, t.target);
     var fx = t.effects || {};
     var anyFx = Object.keys(fx).some(function (k) { return fx[k]; });

@@ -135,3 +135,43 @@ html[data-waonly] .wa-app { background: var(--wa-bg); }
   html[data-waonly] .wa-send { background: #00a884 !important; color: #fff !important; }
   html[data-waonly] .lb-saver-row b { background: none; color: #00a884; -webkit-background-clip: border-box; background-clip: border-box; }
 }
+
+/* ===================== Real WhatsApp (Android) phone look, v2 ===================== */
+html[data-waonly] .wa-app { font-family: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif; }
+html[data-waonly] .wa-app .wa-meta, html[data-waonly] .wa-app .wa-chat-row > span, html[data-waonly] .wa-app .wa-day { font-family: inherit; letter-spacing: 0; }
+html[data-waonly] .wa-app .wa-meta { font-size: 11px; }
+html[data-waonly] .wa-app .wa-avatar { background: #6a7175 !important; box-shadow: none !important; }
+html[data-waonly] .wa-app .wa-badge { background: #25d366 !important; color: #111b21 !important; box-shadow: none !important; }
+html[data-waonly] .wa-app .wa-badge.muted { background: var(--wa-muted) !important; }
+html[data-waonly] .wa-app .wa-chat .wa-name { font-weight: 500 !important; }
+html[data-waonly] .wa-app .wa-chat:has(.wa-badge:not(.muted)) .wa-chat-row > span { color: #25d366 !important; font-weight: 400; }
+html[data-waonly] .wa-app .wa-chat:has(.wa-badge:not(.muted)) .wa-last { color: var(--wa-muted) !important; }
+html[data-waonly] .wa-app .wa-chat:has(.wa-badge:not(.muted)) .wa-name { font-weight: 500 !important; }
+html[data-waonly] .wa-app[data-theme="light"] .wa-chat:has(.wa-badge:not(.muted)) .wa-chat-row > span { color: #1fa855 !important; }
+@media (max-width: 860px) {
+  /* header: green "WhatsApp" title on the left, icons on the right (no giant "Chats", no logo) */
+  html[data-waonly] .wa-side-head { flex-wrap: nowrap; align-items: center; height: 56px; padding: 0 8px 0 16px; border-bottom: 0 !important; }
+  html[data-waonly] .wa-brand { order: 1; flex: 1 1 auto; flex-direction: row; padding: 0; }
+  html[data-waonly] .wa-brand::after { content: none !important; }
+  html[data-waonly] .wa-brand-logo, html[data-waonly] .wa-brand small { display: none !important; }
+  html[data-waonly] .wa-brand span { display: block !important; }
+  html[data-waonly] .wa-brand b { font-size: 22px; font-weight: 700; color: #25d366; letter-spacing: 0; }
+  html[data-waonly] .wa-app[data-theme="light"] .wa-brand b { color: #008069; }
+  html[data-waonly] .wa-side-icons { order: 2; width: auto; }
+  html[data-waonly] .wa-side-icons .wa-icon-btn { background: none !important; }
+  html[data-waonly] .wa-side-icons .wa-radar-btn, html[data-waonly] .wa-side-icons #waProfBtn { display: none; }
+  /* search pill + chips */
+  html[data-waonly] .wa-searchbox { background: var(--wa-panel); border-radius: 24px; height: 44px; }
+  html[data-waonly] .wa-app .wa-tabs button.on { border: 0 !important; }
+  html[data-waonly] .wa-status { display: none; }
+  /* bottom bar: flat tabs, no raised button */
+  html[data-waonly] .waf-bar { background: var(--wa-bg) !important; backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 0; }
+  html[data-waonly] .waf-bar .waf-mid i { background: none !important; color: inherit !important; width: auto; height: 26px; margin-top: 0; box-shadow: none !important; }
+  html[data-waonly] .waf-bar .waf-mid span { margin-top: 0; }
+  html[data-waonly] .waf-bar button.on i { background: rgba(0, 168, 132, .25); border-radius: 16px; width: 56px; }
+  html[data-waonly] .waf-bar button.on, html[data-waonly] .waf-bar button.on span { color: var(--wa-text) !important; }
+  /* green new-chat button, bottom right */
+  html[data-waonly] #waNew.wa-fab { position: fixed; right: 16px; bottom: 84px; z-index: 6; width: 56px; height: 56px; border-radius: 16px; background: #00a884 !important; color: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.35); display: grid !important; place-items: center; }
+  html[data-waonly] .wa-main.has-chat ~ * #waNew.wa-fab, html[data-waonly] body.waf-open #waNew.wa-fab { display: none !important; }
+  html[data-waonly] .wa-app .wa-top { background: var(--wa-panel); }
+}
