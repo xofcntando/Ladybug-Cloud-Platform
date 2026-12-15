@@ -226,6 +226,7 @@
       '<button type="button" data-b="radar"><i>' + ic('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 5-5"/>') + '</i><span>Radar</span><em id="wafRadN" hidden></em></button>' +
       '<button type="button" data-b="menu"><i>' + ic('<path d="M4 7h16M4 12h16M4 17h16"/>') + '</i><span>Menu</span></button>';
     side.appendChild(bar);
+    var nb = document.getElementById('waNew'); if (nb && document.documentElement.hasAttribute('data-waonly')) nb.classList.add('wa-fab');
     bar.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-b]');
       if (!b) return;
