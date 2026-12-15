@@ -180,3 +180,22 @@ html[data-waonly] .wa-app[data-theme="light"] .wa-chat:has(.wa-badge:not(.muted)
 .lb-ann-post { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .lb-ann-post textarea { width: 100%; border-radius: 8px; border: 1px solid var(--wa-line); background: var(--wa-panel); color: var(--wa-text); padding: 8px; font: inherit; }
 .lb-ann-dot { position: absolute; top: 2px; left: 54%; min-width: 17px; height: 17px; border-radius: 9px; background: #25d366; color: #111b21; font: 700 10.5px/17px Roboto, sans-serif; text-align: center; padding: 0 4px; font-style: normal; }
+
+/* ===================== Ladybug signature style (our own, like iOS has its own) ===================== */
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-brand b { color: var(--wa-accent) !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-brand b::after { content: ' \1F41E'; font-size: .8em; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-badge { background: var(--wa-accent) !important; color: #fff !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-chat:has(.wa-badge:not(.muted)) .wa-chat-row > span { color: var(--wa-accent) !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-chat:has(.wa-badge:not(.muted)) .wa-last { color: var(--wa-text) !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-avatar { background: linear-gradient(145deg, #d62828, #7a1119) !important; box-shadow: 0 0 0 2px var(--wa-bg), 0 0 0 3.5px rgba(229,56,59,.55) !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-msg { border-radius: 18px !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-msg.them { border-bottom-left-radius: 5px !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-msg.me { border-bottom-right-radius: 5px !important; color: #fff; background: linear-gradient(135deg, #c9242f, #a11a24) !important; }
+html[data-waonly] .wa-app[data-look="ladybugstylelight"] .wa-msg.me { color: #2a1214; background: var(--wa-out) !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-msg::before { display: none !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-send, html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-fab, html[data-waonly] .wa-app[data-look^="ladybugstyle"] #waNew.wa-fab { background: linear-gradient(135deg, #e5383b, #b3202b) !important; color: #fff !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-tabs button.on { background: rgba(229,56,59,.22) !important; color: var(--wa-accent) !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .waf-bar button.on i { background: rgba(229,56,59,.25); }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-back::before { color: var(--wa-accent) !important; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-day { border-radius: 999px; }
+html[data-waonly] .wa-app[data-look^="ladybugstyle"] .wa-input-wrap { border-radius: 24px; }
