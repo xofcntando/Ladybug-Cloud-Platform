@@ -29,6 +29,14 @@ services:
         sync: false
       # Optional: base64 of a YouTube cookies.txt (Netscape format). Makes the local
       # yt-dlp fallback for .song reliable when YouTube blocks the host IP.
+      # Optional second backup on a Pterodactyl/Hydrodactyl panel server (X Systems Hosting).
+      # Mirrors db.json, login sessions and each bot's keys + data. See PANEL_STORAGE.md.
+      - key: PANEL_URL
+        sync: false
+      - key: PANEL_API_KEY
+        sync: false
+      - key: PANEL_SERVER_ID
+        sync: false
       - key: YT_COOKIES_B64
         sync: false
       - key: SESSION_SECRET
