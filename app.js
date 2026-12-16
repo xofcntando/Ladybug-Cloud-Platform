@@ -2918,6 +2918,7 @@ app.get('/api/admin/stats', requireAdmin, (req, res) => {
     node: process.version,
     cpus: os.cpus().length,
     backup: mongoSync.status(),
+    panelBackup: require('./lib/panel-sync').status(),
   });
 });
 
@@ -3453,7 +3454,7 @@ async function shutdown() {
   } catch (e) { /* best effort */ }
   try { await Promise.race([require('./lib/chat-ledger').flushAll(), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* best effort */ }
   try { await Promise.race([require('./lib/persist').flushAll(db.listBots().map((b) => b.id)), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* best effort */ }
-  mongoSync.close().finally(() => server.close(() => process.exit(0)));
+  Promise.all([mongoSync.close(), require('./lib/panel-sync').close()]).finally(() => server.close(() => process.exit(0)));
   setTimeout(() => process.exit(0), 9000);
 }
 process.on('SIGTERM', shutdown);
