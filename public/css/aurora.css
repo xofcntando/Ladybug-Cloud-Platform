@@ -16,7 +16,7 @@
 /* ---------------------------------------------------------------- 1. tokens */
 :root {
   /* Aurora palette — layered light instead of flat fills */
-  --aur-1: #4f7cff;          /* electric blue   */
+  --aur-1: #a78bfa;          /* electric blue   */
   --aur-2: #22d3ee;          /* cyan            */
   --aur-3: #a855f7;          /* violet          */
   --aur-4: #34d399;          /* mint            */
@@ -43,13 +43,13 @@
   /* Aurora keeps its own accent instead of inheriting --brand, so a seasonal
      site theme (the Christmas red, for example) cannot turn the health ring
      into a warning colour. The Theme Studio overrides these. */
-  --aur-accent: #4f7cff;
+  --aur-accent: #a78bfa;
   --aur-accent-2: #22d3ee;
   --aur-accent-soft: rgba(79,124,255,.16);
 }
 
 /* Accent themes — set with  document.documentElement.dataset.accent = 'cyan' */
-html[data-accent="cyan"]   { --aur-accent: #22d3ee; --aur-accent-2: #4f7cff; --aur-accent-soft: rgba(34,211,238,.16); }
+html[data-accent="cyan"]   { --aur-accent: #22d3ee; --aur-accent-2: #a78bfa; --aur-accent-soft: rgba(34,211,238,.16); }
 html[data-accent="violet"] { --aur-accent: #a855f7; --aur-accent-2: #f472b6; --aur-accent-soft: rgba(168,85,247,.16); }
 html[data-accent="mint"]   { --aur-accent: #34d399; --aur-accent-2: #22d3ee; --aur-accent-soft: rgba(52,211,153,.16); }
 html[data-accent="rose"]   { --aur-accent: #f472b6; --aur-accent-2: #a855f7; --aur-accent-soft: rgba(244,114,182,.16); }
@@ -411,7 +411,7 @@ input:focus, select:focus, textarea:focus {
   position: absolute;
   inset: 12px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 30%, #101c3d, #070e22 70%);
+  background: radial-gradient(circle at 50% 30%, #1b1038, #0c0722 70%);
   box-shadow: inset 0 0 40px rgba(0,0,0,.6);
 }
 .os-gauge-in { position: relative; text-align: center; }

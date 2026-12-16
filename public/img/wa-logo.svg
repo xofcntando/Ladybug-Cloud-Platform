@@ -1,32 +1,66 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Ladybug Cloud">
 <defs>
-  <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c97ff"/><stop offset=".55" stop-color="#2f6bff"/><stop offset="1" stop-color="#0f45a3"/></linearGradient>
-  <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101d45"/><stop offset="1" stop-color="#050a1a"/></linearGradient>
-  <radialGradient id="glow" cx=".5" cy=".55" r=".55"><stop offset="0" stop-color="#2f6bff" stop-opacity=".45"/><stop offset="1" stop-color="#2f6bff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="shellw" x1=".12" y1="0" x2=".88" y2="1">
+    <stop offset="0" stop-color="#ddd2ff"/>
+    <stop offset=".42" stop-color="#a78bfa"/>
+    <stop offset=".78" stop-color="#7c3aed"/>
+    <stop offset="1" stop-color="#4c1d95"/>
+  </linearGradient>
+  <linearGradient id="tilew" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1b1038"/>
+    <stop offset="1" stop-color="#0b0618"/>
+  </linearGradient>
+  <radialGradient id="gloww" cx=".5" cy=".52" r=".56">
+    <stop offset="0" stop-color="#a78bfa" stop-opacity=".55"/>
+    <stop offset=".62" stop-color="#7c3aed" stop-opacity=".16"/>
+    <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="emberw" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#f59e0b" stop-opacity=".42"/>
+    <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="underw" cx=".5" cy="1" r=".72">
+    <stop offset="0" stop-color="#fbbf24" stop-opacity=".34"/>
+    <stop offset=".55" stop-color="#f59e0b" stop-opacity=".12"/>
+    <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+  </radialGradient>
+  <clipPath id="shellclipw"><ellipse cx="256" cy="318" rx="146" ry="158"/></clipPath>
 </defs>
-<rect width="512" height="512" rx="116" fill="url(#tile)"/><rect x="6" y="6" width="500" height="500" rx="110" fill="none" stroke="#2f6bff" stroke-opacity=".35" stroke-width="3"/><circle cx="256" cy="270" r="230" fill="url(#glow)"/><g transform="translate(256 262) scale(.8) translate(-256 -262)">
-<g id="bug">
-  <g stroke="#7fa6ff" stroke-width="13" stroke-linecap="round" fill="none" opacity=".95">
+<clipPath id="tileclipw"><rect width="512" height="512" rx="116"/></clipPath>
+<rect width="512" height="512" rx="116" fill="url(#tilew)"/>
+<g clip-path="url(#tileclipw)">
+  <circle cx="256.0" cy="271.36" r="230" fill="url(#gloww)"/>
+  <circle cx="71.68" cy="460.8" r="174.08" fill="url(#emberw)" opacity=".6"/>
+</g>
+<rect x="6" y="6" width="500" height="500" rx="110" fill="none" stroke="#a78bfa" stroke-opacity=".3" stroke-width="3"/>
+<g transform="translate(256 262) scale(0.8) translate(-256 -262)"><g id="bug">
+  <g stroke="#c4b5fd" stroke-width="13" stroke-linecap="round" fill="none" opacity=".95">
     <path d="M150 262c-26-6-50-20-66-40"/><path d="M142 332h-70"/><path d="M152 402c-26 6-50 20-64 42"/>
     <path d="M362 262c26-6 50-20 66-40"/><path d="M370 332h70"/><path d="M360 402c26 6 50 20 64 42"/>
   </g>
-  <g stroke="#7fa6ff" stroke-width="11" stroke-linecap="round" fill="none">
+  <g stroke="#c4b5fd" stroke-width="11" stroke-linecap="round" fill="none">
     <path d="M226 118c-4-30-20-52-46-64"/><path d="M286 118c4-30 20-52 46-64"/>
   </g>
-  <circle cx="178" cy="52" r="11" fill="#7fa6ff"/><circle cx="334" cy="52" r="11" fill="#7fa6ff"/>
-  <ellipse cx="256" cy="318" rx="146" ry="158" fill="url(#shell)"/>
-  <ellipse cx="256" cy="318" rx="146" ry="158" fill="none" stroke="#0a1230" stroke-width="10"/>
-  <path d="M256 164V474" stroke="#0a1230" stroke-width="11" stroke-linecap="round"/>
-  <g fill="#0a1230">
+  <circle cx="178" cy="52" r="12" fill="#f59e0b"/>
+  <circle cx="334" cy="52" r="12" fill="#f59e0b"/>
+  <circle cx="178" cy="52" r="20" fill="url(#emberw)"/>
+  <circle cx="334" cy="52" r="20" fill="url(#emberw)"/>
+  <ellipse cx="256" cy="318" rx="146" ry="158" fill="url(#shellw)"/>
+  <g clip-path="url(#shellclipw)">
+    <rect x="110" y="160" width="292" height="316" fill="url(#underw)"/>
+  </g>
+  <ellipse cx="256" cy="318" rx="146" ry="158" fill="none" stroke="#1a0b33" stroke-width="10"/>
+  <path d="M256 164V474" stroke="#1a0b33" stroke-width="11" stroke-linecap="round"/>
+  <g fill="#1a0b33">
     <circle cx="190" cy="262" r="27"/><circle cx="322" cy="262" r="27"/>
     <circle cx="176" cy="352" r="23"/><circle cx="336" cy="352" r="23"/>
     <circle cx="214" cy="430" r="17"/><circle cx="298" cy="430" r="17"/>
   </g>
-  <path d="M256 178c-58 0-98 36-110 88 20-34 60-54 110-54s90 20 110 54c-12-52-52-88-110-88z" fill="#fff" opacity=".13"/>
-  <path d="M174 122c0-34 36-58 82-58s82 24 82 58c0 20-14 36-34 44-14 6-30 8-48 8s-34-2-48-8c-20-8-34-24-34-44z" fill="#0a1230"/>
-  <path d="M174 122c0-34 36-58 82-58s82 24 82 58c0 20-14 36-34 44-14 6-30 8-48 8s-34-2-48-8c-20-8-34-24-34-44z" fill="none" stroke="#5b8dff" stroke-width="5" opacity=".7"/>
+  <path d="M256 178c-58 0-98 36-110 88 20-34 60-54 110-54s90 20 110 54c-12-52-52-88-110-88z" fill="#fff" opacity=".16"/>
+  <path d="M174 122c0-34 36-58 82-58s82 24 82 58c0 20-14 36-34 44-14 6-30 8-48 8s-34-2-48-8c-20-8-34-24-34-44z" fill="#1a0b33"/>
+  <path d="M174 122c0-34 36-58 82-58s82 24 82 58c0 20-14 36-34 44-14 6-30 8-48 8s-34-2-48-8c-20-8-34-24-34-44z" fill="none" stroke="#a78bfa" stroke-width="5" opacity=".75"/>
   <ellipse cx="222" cy="112" rx="15" ry="19" fill="#fff"/><ellipse cx="290" cy="112" rx="15" ry="19" fill="#fff"/>
-  <circle cx="225" cy="116" r="8" fill="#2f6bff"/><circle cx="287" cy="116" r="8" fill="#2f6bff"/>
+  <circle cx="225" cy="116" r="8" fill="#7c3aed"/><circle cx="287" cy="116" r="8" fill="#7c3aed"/>
   <circle cx="228" cy="111" r="3" fill="#fff"/><circle cx="290" cy="111" r="3" fill="#fff"/>
-</g>
-</g></svg>
+</g></g>
+</svg>

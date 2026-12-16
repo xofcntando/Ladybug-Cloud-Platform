@@ -624,7 +624,7 @@
 
   /* ================================================================ App Lab (settings + diagnostics) */
   var LAB = 'appLab';
-  var ACCENT_HEX = { blue: '#2f6bff', mint: '#2fd9b0', violet: '#8b7bff', amber: '#ffb347', rose: '#ff6b8b' };
+  var ACCENT_HEX = { blue: '#8b5cf6', mint: '#2fd9b0', violet: '#a78bfa', amber: '#ffb347', rose: '#ff6b8b' };
 
   function sw(id, label, hint, on) {
     return '<label class="plus-row"><span><b>' + esc(label) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</span>' +
