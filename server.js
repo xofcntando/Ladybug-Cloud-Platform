@@ -5,6 +5,13 @@
 require('dotenv').config();
 const mongoSync = require('./lib/mongo-sync');
 
+// A full disk or too many open files must not take the whole platform (and every bot) down.
+process.on('unhandledRejection', (e) => console.error('[unhandledRejection]', e && e.stack || e));
+process.on('uncaughtException', (e) => {
+  console.error('[uncaughtException]', e && e.stack || e);
+  if (!e || !['ENOSPC', 'EMFILE', 'ENFILE', 'EPIPE', 'ECONNRESET'].includes(e.code)) process.exit(1);
+});
+
 mongoSync
   .restore()
   .catch((e) => console.error('[mongo] restore error:', e.message))
