@@ -1,6 +1,6 @@
 {
   "name": "ladybug-cloud",
-  "version": "1.2.0",
+  "version": "1.3.0-beta.1",
   "description": "Ladybug Cloud \u2014 multi-tenant WhatsApp bot hosting platform by Ntandomods",
   "main": "server.js",
   "scripts": {
