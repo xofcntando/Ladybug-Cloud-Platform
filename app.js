@@ -3130,7 +3130,21 @@ app.get('/api/storage', requireAuth, driveLimiter, (req, res) => {
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+// At most this many Drive uploads are written at the same time; the rest are told to retry
+// instead of piling up on disk and in memory (this used to knock the service over).
+let activeDriveUploads = 0;
+const MAX_DRIVE_UPLOADS = Math.max(1, parseInt(process.env.STORAGE_MAX_CONCURRENT_UPLOADS || '3', 10));
 app.post('/api/storage/upload', requireAuth, driveLimiter, (req, res) => {
+  const blocked = storage.uploadBlocker(req.user, req.headers['content-length']);
+  if (blocked) return res.status(507).json({ error: blocked });
+  if (activeDriveUploads >= MAX_DRIVE_UPLOADS) {
+    res.setHeader('Retry-After', '5');
+    return res.status(503).json({ error: 'The drive is busy with other uploads. Try again in a few seconds.' });
+  }
+  activeDriveUploads++;
+  let released = false;
+  const release = () => { if (!released) { released = true; activeDriveUploads--; } };
+  res.on('close', release);
   driveUpload.array('files', 20)(req, res, (err) => {
     const files = req.files || [];
     const discard = () => files.forEach((f) => fs.rm(f.path, { force: true }, () => {}));
