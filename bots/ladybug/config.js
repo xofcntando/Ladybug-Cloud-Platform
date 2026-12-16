@@ -9,7 +9,7 @@ module.exports = {
     ownerName: ['Ntandomods'], // Owner names corresponding to ownerNumber array
 
     // Bot Configuration
-    botName: 'Ladybug Mini',
+    botName: 'Ladybug Mini Beta',
     brand: 'Ntandomods',
     prefix: process.env.PREFIX || '.',
     sessionName: process.env.SESSION_NAME || 'session',

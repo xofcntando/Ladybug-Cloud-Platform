@@ -1,0 +1,29 @@
+/* Ladybug Cloud BETA skin - loaded last so it overrides the base palette.
+   Deep indigo + violet brand, amber beta accents, a slim beta strip on top. */
+:root, [data-site-theme] {
+  --ink: #0b0618 !important;
+  --bg: #0b0618 !important;
+  --surface: #140c2b !important;
+  --surface-2: #1b1038 !important;
+  --surface-3: #251748 !important;
+  --line: #33205f !important;
+  --line-strong: #4d3591 !important;
+  --muted: #b3a3dc !important;
+  --faint: #8574b8 !important;
+  --brand: #8b5cf6 !important;
+  --brand-hover: #a78bfa !important;
+  --brand-soft: rgba(139,92,246,.18) !important;
+  --beta: #f59e0b;
+}
+body { background: radial-gradient(1200px 600px at 80% -10%, rgba(139,92,246,.20), transparent 60%), radial-gradient(900px 500px at -10% 10%, rgba(245,158,11,.10), transparent 55%), var(--bg) !important; }
+body::before {
+  content: 'BETA PREVIEW \00b7  v1.3.0-beta.1 \00b7  new features may change';
+  display: block; text-align: center; padding: 5px 12px; font: 700 11px/1.4 var(--mono);
+  letter-spacing: .14em; text-transform: uppercase; color: #1a1200;
+  background: repeating-linear-gradient(135deg, #f59e0b 0 14px, #fbbf24 14px 28px);
+}
+.nav { backdrop-filter: blur(10px); border-bottom: 1px solid var(--line-strong); }
+.btn-primary, button.primary { background: linear-gradient(135deg, #8b5cf6, #6d3df0) !important; box-shadow: 0 8px 26px -8px #8b5cf6; }
+.btn-primary:hover { background: linear-gradient(135deg, #a78bfa, #8b5cf6) !important; }
+.card, .panel { border-color: var(--line-strong); }
+::selection { background: #8b5cf6; color: #fff; }
