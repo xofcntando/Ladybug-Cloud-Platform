@@ -32,6 +32,7 @@ const hub = require('./lib/hub');
 const customCommands = require('./lib/customcommands');
 const payments = require('./lib/payments');
 const mongoSync = require('./lib/mongo-sync');
+const leader = require('./lib/leader');
 const envvars = require('./lib/envvars');
 const alerts = require('./lib/alerts');
 const uptime = require('./lib/uptime');
@@ -96,6 +97,22 @@ function sessionSecret() {
 }
 
 const sessionStore = new FileSessionStore(path.join(DATA_DIR, 'sessions'));
+
+/**
+ * Cookie security mode - see lib/cookies.js for the full explanation.
+ *
+ * A `Secure` cookie is only ever sent back over HTTPS. Forcing it on while the
+ * app is reached over plain HTTP (the panel's raw IP:port, a LAN address, a
+ * curl smoke test, a health checker) breaks every sign-in in a way that looks
+ * like a wrong password: the login returns 200, the browser/curl drops the
+ * cookie, and every following request is "Not authenticated".
+ *
+ *   COOKIE_SECURE=auto   (default) Secure only when the request itself is HTTPS
+ *   COOKIE_SECURE=true   always Secure (behind a TLS proxy you trust)
+ *   COOKIE_SECURE=false  never Secure (plain HTTP only)
+ */
+const { isSecureRequest } = require('./lib/cookies');
+
 app.use(
   session({
     store: sessionStore,
@@ -106,11 +123,18 @@ app.use(
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'false',
+      // Decided per request below, so one deployment works on both http and https.
+      secure: false,
       maxAge: 1000 * 60 * 60 * 24 * 365 * 10,
     },
   })
 );
+
+// Keep the session cookie's Secure flag in step with how this request arrived.
+app.use((req, res, next) => {
+  if (req.session && req.session.cookie) req.session.cookie.secure = isSecureRequest(req);
+  next();
+});
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -134,9 +158,9 @@ function readCookie(req, name) {
   return '';
 }
 
-function setCookie(res, name, value, maxAgeSec) {
+function setCookie(req, res, name, value, maxAgeSec) {
   const bits = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${Math.round(maxAgeSec)}`];
-  if (process.env.NODE_ENV === 'production' && process.env.COOKIE_SECURE !== 'false') bits.push('Secure');
+  if (isSecureRequest(req)) bits.push('Secure');
   res.append('Set-Cookie', bits.join('; '));
 }
 
@@ -432,7 +456,7 @@ app.post('/api/auth/login/2fa', authLimiter, (req, res) => {
   }
 
   finishLogin(req, res, user, ip, result.method === 'backup' ? 'backup code' : 'authenticator code');
-  if (deviceToken) setCookie(res, twofactor.DEVICE_COOKIE, deviceToken, twofactor.DEVICE_TTL / 1000);
+  if (deviceToken) setCookie(req, res, twofactor.DEVICE_COOKIE, deviceToken, twofactor.DEVICE_TTL / 1000);
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -2919,6 +2943,7 @@ app.get('/api/admin/stats', requireAdmin, (req, res) => {
     cpus: os.cpus().length,
     backup: mongoSync.status(),
     panelBackup: require('./lib/panel-sync').status(),
+    botRunner: leader.status(),
   });
 });
 
@@ -3329,36 +3354,64 @@ const server = app.listen(PORT, () => {
 // A short delay lets an overlapping old instance (zero-downtime redeploys) shut
 // its sockets down first - WhatsApp rejects two connections on one session.
 const BOOT_RESUME_DELAY_MS = Math.max(3, parseInt(process.env.BOOT_RESUME_DELAY_SEC || '20', 10)) * 1000;
-setTimeout(async () => {
-  const pending = db.data.bots.filter((b) => b.status === 'running' && b.sessionId);
-  if (!pending.length) return;
-  console.log(`[boot] ${pending.length} bot(s) were running before the restart - resuming`);
 
-  if (installer.getState().installed && !installer.depsInstalled()) {
-    console.log('[boot] Bot dependencies missing - installing before resume...');
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        await installer.ensureDependencies((line) => console.log(`[deps] ${line}`));
-        console.log('[boot] Dependencies ready.');
-        break;
-      } catch (e) {
-        console.error(`[boot] Dependency install failed (attempt ${attempt}/3): ${e.message}`);
-        await new Promise((r) => setTimeout(r, 5000));
+/**
+ * Start every bot whose record says it should be running.
+ * Only the elected bot runner calls this (see lib/leader.js): two instances on the
+ * same WhatsApp session make WhatsApp answer "Stream Errored (conflict)" forever.
+ */
+let resuming = false;
+async function resumeRunningBots(why) {
+  if (resuming) return;
+  resuming = true;
+  try {
+    const pending = db.data.bots.filter((b) => b.status === 'running' && b.sessionId);
+    if (!pending.length) return;
+    console.log(`[boot] ${pending.length} bot(s) should be running - resuming (${why})`);
+
+    if (installer.getState().installed && !installer.depsInstalled()) {
+      console.log('[boot] Bot dependencies missing - installing before resume...');
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await installer.ensureDependencies((line) => console.log(`[deps] ${line}`));
+          console.log('[boot] Dependencies ready.');
+          break;
+        } catch (e) {
+          console.error(`[boot] Dependency install failed (attempt ${attempt}/3): ${e.message}`);
+          await new Promise((r) => setTimeout(r, 5000));
+        }
       }
     }
-  }
 
-  for (const bot of pending) {
-    console.log(`[boot] Resuming bot "${bot.name}"`);
-    try { bots.start(bot); } catch (e) { console.error(`[boot] could not start "${bot.name}": ${e.message}`); }
-    await new Promise((r) => setTimeout(r, 1500)); // stagger so the host is not hit all at once
+    for (const bot of pending) {
+      if (!leader.isLeader()) { console.log('[boot] no longer the bot runner - stopping resume'); return; }
+      console.log(`[boot] Resuming bot "${bot.name}"`);
+      try { bots.start(bot); } catch (e) { console.error(`[boot] could not start "${bot.name}": ${e.message}`); }
+      await new Promise((r) => setTimeout(r, 1500)); // stagger so the host is not hit all at once
+    }
+  } finally {
+    resuming = false;
   }
-}, BOOT_RESUME_DELAY_MS);
+}
+
+// Elect exactly one bot runner. The panel copy wins over a Render copy through
+// BOT_RUNNER_PRIORITY; a standby keeps serving the UI and takes over automatically
+// if the leader disappears.
+leader
+  .start({
+    onGain: () => { setTimeout(() => { resumeRunningBots('became the bot runner').catch(() => {}); }, BOOT_RESUME_DELAY_MS).unref(); },
+    onLose: () => {
+      console.log('[leader] another instance is running the bots now - releasing every session here');
+      try { bots.stopAll(); } catch (e) { console.error('[leader] stopAll:', e.message); }
+    },
+  })
+  .catch((e) => console.error('[leader] start failed:', e.message));
 
 // Watchdog: every minute make sure every bot that SHOULD be running IS running.
 // Covers crash loops that exhausted auto-restart, failed resumes and WhatsApp
 // conflicts during redeploys. Bots the user stopped (status 'stopped') are left alone.
 function botWatchdog() {
+  if (!leader.isLeader()) return; // a standby must never open a second socket
   try {
     for (const bot of db.listBots()) {
       if (bot.status !== 'running' || !bot.sessionId) continue;
@@ -3458,6 +3511,8 @@ if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD === 'mods') {
 async function shutdown() {
   console.log('\n[shutdown] stopping bots...');
   bots.stopAll();
+  // Hand the bot-runner lease back so a standby can take over immediately.
+  try { await leader.release(); } catch (e) { /* best effort */ }
   db.flush();
   // Give the bots a moment to flush their history on SIGTERM, then push the newest
   // snapshot to MongoDB before the client closes, so a redeploy cannot lose messages.

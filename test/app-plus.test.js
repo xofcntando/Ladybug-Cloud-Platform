@@ -185,7 +185,8 @@ ok('appplus.js is loaded after appmode.js and precached', () => {
 });
 ok('the service worker cache version was bumped and handles notification taps', () => {
   const sw = read('public/sw.js');
-  assert.ok(/VERSION = 'ladybug-v(2[3-9]|[3-9]\d)'/.test(sw));
+  // digits, optionally followed by a pre-release tag such as "-beta"
+  assert.ok(/VERSION = 'ladybug-v(2[3-9]|[3-9]\d)(-[a-z0-9.]+)?'/.test(sw));
   assert.ok(/notificationclick/.test(sw));
 });
 ok('the sheet gets its App exclusives group and every action has a handler', () => {
