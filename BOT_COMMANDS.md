@@ -343,3 +343,111 @@ each.
 
 `.gift` and `.gifts` used to be aliases of the festive `.giftidea` command; those aliases
 now belong to the gifting system and `.giftidea` keeps `.giftideas`.
+
+## 📖 `.bible` — read scripture
+
+The Bible reader talks to the Ladybug API's own Bible suite, so there is no third-party key
+to configure and no extra quota to watch. It is served by `https://lbapis.opik.net` under
+`/v1/bible` and `/v1/studybible`, which front the NIV text and a KJV study Bible.
+
+```
+.bible                   a random verse
+.bible john 3:16         one verse
+.bible ps 23             a whole chapter
+.bible 1 cor 13:4-7      a range of verses
+.bible daily             the study Bible's verse of the day
+.bible search love       full-text search
+.bible books             the 66-book index
+```
+
+Aliases: `.verse` `.scripture` `.bibleverse` for `.bible`; `.random` `.today` for the
+random and daily views; `.find` for search; `.list` for the book index.
+
+The reference parser is deliberately forgiving. Book names are matched case-insensitively
+and may be abbreviated, so `ps`, `jn`, `1 cor` and `song of solomon` all resolve. The
+chapter number is required, the verse is optional, and a range is written with a hyphen or
+an en dash. `3 john 1` and `1john 4:8` both parse as the third epistle of John, because the
+leading numeral is captured as part of the book name rather than as a chapter. Anything
+that does not look like a reference is rejected cleanly instead of being sent to the API.
+
+A single verse and a whole chapter go through the same endpoint, `/v1/bible/verse` and
+`/v1/bible/chapter` respectively, and the response carries a `verses` array with one entry
+per verse, so a range renders as a numbered list while a single verse renders as one
+paragraph. Chapters longer than thirty verses are truncated with a note pointing at the
+reference so the message never exceeds the WhatsApp text limit. `renderText` in
+`utils/ladybugApi.js` caps output at 3,800 characters and appends an ellipsis when the
+content is longer, which keeps long chapters and search results from being rejected by the
+gateway.
+
+The search command hits `/v1/studybible/search`, which returns the total hit count plus the
+first page of matches; the bot prints the count and the first few references so the user
+knows the query worked even when there are hundreds of results. The daily reading comes
+from `/v1/studybible/daily` and includes the study note when the API supplies one.
+
+## 🐞 `.autobio` — the line under the bot's name
+
+WhatsApp gives every account a short "about" line, capped at 139 characters. `.autobio`
+turns that line into a rotating billboard: it keeps a pool of phrases and advances to the
+next one on a timer, so the profile quietly advertises a different feature every few hours
+without anyone touching the phone.
+
+```
+.autobio                 current state, pool and timer
+.autobio Type .menu      set the line right now
+.autobio add .bible      add a phrase to the pool
+.autobio list            the pool, with the live line marked
+.autobio del 3           remove the third phrase
+.autobio on              start rotating
+.autobio off             stop, keeping the current line
+.autobio every 30        rotate every 30 minutes
+.autobio next            advance immediately
+.autobio reset           restore the eight default phrases
+.autobio clear           empty the pool
+```
+
+Aliases: `.setbio` `.botbio` for `.autobio`.
+
+State lives in `database/autobio.json` as `{ enabled, pool, intervalMinutes, lastIndex,
+lastAt }`. The engine is `utils/autobio.js`, which exports `load`, `save`, `next`, `apply`,
+`tick`, `start`, `stop`, `status` and `due`. `next()` advances `lastIndex` modulo the pool
+length and stamps `lastAt`, so rotation survives a restart and resumes where it left off
+rather than starting over. `apply()` calls `sock.updateProfileStatus()` and truncates to 139
+characters first; if the socket method is missing or throws, the failure is logged and the
+tick is skipped instead of crashing the connection.
+
+`start(sock)` is called once from `index.js` right after the weekly-song scheduler, and is
+idempotent: calling it again on a reconnect clears the old interval and installs a fresh
+one. The timer fires once a minute and calls `tick()`, which only writes when the configured
+interval has actually elapsed, so a 30-minute setting does not mean thirty writes. The
+interval is clamped between 5 minutes and 24 hours, and the pool is capped at 30 phrases so
+the file stays small and the rotation stays meaningful.
+
+The command is owner-only, because changing the bot's public profile is not something a
+group member should be able to do. Every subcommand replies with the same boxed card, and
+`.autobio list` marks the phrase currently on the profile with a `▶` so it is obvious
+which one is live.
+
+## 🎨 The new menu banner and the beta emblem
+
+The menu banner is `utils/bot_image.jpg`, read by `localMenuImage()` in
+`commands/general/menu.js` and sent as the image whose caption carries the numbered menu.
+Replacing that one file changes the banner everywhere, because nothing else references it
+and no URL is involved — which also means the banner works when the API is down. The
+new artwork is a glossy 3D ladybug with its wings half open over translucent amber
+underwings, seven black spots, a deep charcoal background with a dark-green radial glow,
+the `LADYBUG` wordmark with `MINI` beneath it, and an amber `BETA` pill in the corner. It
+is a 1024×1024 progressive JPEG at quality 88, which brought the file from 1.29 MB down
+to 97 KB so it sends quickly on mobile data.
+
+The beta emblem is `assets/ladybug-beta-logo.png`, a 512×512 circular badge: an amber
+double ring, a flat-vector top-down ladybug in red with seven black spots, black head and
+antennae, `LADYBUG MINI` arced across the top, `BETA` arced across the bottom, and amber
+stars flanking the sides on a black field. It is used by `.menu beta`, which sends the
+emblem as an image with the beta identity card as its caption: the build label, the loaded
+command count, the prefix, the theme, and a short list of what the bot does. If the emblem
+file is missing the card is sent as text instead, so the view degrades rather than failing.
+
+`.menu beta` also answers to `.menu logo` and `.menu about`. The card is 635 characters,
+comfortably inside the caption limit, and it is generated at call time so the command count
+and prefix are always accurate.
+

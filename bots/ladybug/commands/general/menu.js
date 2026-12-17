@@ -5,6 +5,7 @@
  * `.menu all`      -> compact full text listing
  * `.menu <category>` -> every command in that category with descriptions
  * `.menu page <n>`   -> category page (used by the "More" row)
+ * `.menu beta`      -> beta identity card with the beta emblem
  *
  * Falls back to plain text when interactive buttons are unavailable, so the
  * menu still works on WhatsApp builds that do not render native flow messages.
@@ -250,6 +251,60 @@ function localMenuImage() {
   }
 }
 
+function localBetaLogo() {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const f = path.join(__dirname, '../../assets/ladybug-beta-logo.png');
+    return fs.existsSync(f) ? fs.readFileSync(f) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// `.menu beta` - the beta identity card. Uses the beta emblem when present and
+// always falls back to the plain text card so the view never breaks.
+function betaText() {
+  const total = loadCommands().length;
+  const L = [];
+  L.push('\u256d\u2500\u2500\u2500\u300c \ud83d\udc1e *LADYBUG MINI* \u300d\u2500\u2500\u2500\u256e');
+  L.push('\u2502');
+  L.push('\u2502  \u26a1 *BETA BUILD* \u2014 early access');
+  L.push('\u2502  Every command now speaks the');
+  L.push('\u2502  new beta visual language.');
+  L.push('\u2502');
+  L.push('\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524');
+  L.push('\u2502  \ud83e\udde9 *Commands:* ' + total + ' loaded');
+  L.push('\u2502  \ud83d\udd27 *Prefix:* ' + config.prefix);
+  L.push('\u2502  \ud83d\udce1 *Uptime:* online 24/7');
+  L.push('\u2502  \ud83c\udfa8 *Theme:* amber \u2022 charcoal \u2022 bug');
+  L.push('\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524');
+  L.push('\u2502  \ud83e\udde0 *AI* \u2014 ask, imagine, gpt');
+  L.push('\u2502  \ud83c\udfb5 *Music* \u2014 play, song, lyrics');
+  L.push('\u2502  \ud83d\udce5 *Downloads* \u2014 yt, tiktok, ig, fb');
+  L.push('\u2502  \ud83d\udcd6 *Bible* \u2014 verse, daily, search');
+  L.push('\u2502  \ud83d\udcb0 *Economy* \u2014 daily, work, gift');
+  L.push('\u2502  \ud83c\udfae *Games* \u2014 bomb, slots, rps, hunt');
+  L.push('\u2502  \ud83d\udee1\ufe0f *Group* \u2014 antilink, welcome, promote');
+  L.push('\u2502  \ud83d\udc1e *AutoBio* \u2014 rotating about line');
+  L.push('\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f');
+  L.push('> \ud83d\udc1e *' + (config.botName || 'Ladybug Mini') + '* \u2022 Ntandomods');
+  return L.join('\n');
+}
+
+async function sendBeta(sock, msg, extra) {
+  const text = betaText();
+  const logo = localBetaLogo();
+  if (logo) {
+    try {
+      return await sock.sendMessage(extra.from, { image: logo, caption: text }, { quoted: msg });
+    } catch (e) {
+      console.error('[menu] beta logo failed, falling back to text:', e.message);
+    }
+  }
+  return sock.sendMessage(extra.from, { text }, { quoted: msg });
+}
+
 async function sendInteractable(sock, msg, extra, { text, buttons, fallback }) {
   const isGroup = String(extra.from || '').endsWith('@g.us');
   // NOTE: never pass a raw image Buffer here. gifted-btns' header resolver expects a
@@ -435,7 +490,7 @@ module.exports = {
   aliases: ['help', 'commands'],
   category: 'general',
   description: 'Show all commands with buttons',
-  usage: '.menu [all|category]',
+  usage: '.menu [all|category|beta]',
 
   handleMenuNumber,
 
@@ -458,6 +513,11 @@ module.exports = {
         return await sock.sendMessage(extra.from, {
           text: fullText(extra, commands, categories, ordered),
         }, { quoted: msg });
+      }
+
+      // `.menu beta` - beta identity card with the beta emblem.
+      if (sub === 'beta' || sub === 'logo' || sub === 'about') {
+        return await sendBeta(sock, msg, extra);
       }
 
       if (categories[sub] || sub === 'games') {
