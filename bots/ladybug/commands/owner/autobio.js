@@ -81,6 +81,11 @@ module.exports = {
       return extra.reply(statusText(cfg));
     }
 
+    /* ---------- status ---------- */
+    if (sub === 'status' || sub === 'info' || sub === 'show') {
+      return extra.reply(statusText(cfg));
+    }
+
     /* ---------- on / off ---------- */
     if (sub === 'on' || sub === 'off') {
       cfg.enabled = sub === 'on';

@@ -266,7 +266,14 @@ function localBetaLogo() {
 // always falls back to the plain text card so the view never breaks.
 function betaText() {
   const loaded = loadCommands();
-  const total = typeof loaded?.size === 'number' ? loaded.size : (loaded?.length || 0);
+  let total = 0;
+  try {
+    const seen = new Set();
+    for (const [, cmd] of loaded) seen.add(cmd);
+    total = seen.size;
+  } catch (_) {
+    total = typeof loaded?.size === 'number' ? loaded.size : (loaded?.length || 0);
+  }
   const L = [];
   L.push('\u256d\u2500\u2500\u2500\u300c \ud83d\udc1e *LADYBUG MINI* \u300d\u2500\u2500\u2500\u256e');
   L.push('\u2502');
