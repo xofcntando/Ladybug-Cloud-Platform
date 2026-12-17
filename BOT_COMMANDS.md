@@ -428,27 +428,105 @@ group member should be able to do. Every subcommand replies with the same boxed 
 `.autobio list` marks the phrase currently on the profile with a `▶` so it is obvious
 which one is live.
 
-## 🎨 The new menu banner and the beta emblem
+## 🎨 The beta menu — text first, buttons never
 
-The menu banner is `utils/bot_image.jpg`, read by `localMenuImage()` in
-`commands/general/menu.js` and sent as the image whose caption carries the numbered menu.
-Replacing that one file changes the banner everywhere, because nothing else references it
-and no URL is involved — which also means the banner works when the API is down. The
-new artwork is a glossy 3D ladybug with its wings half open over translucent amber
-underwings, seven black spots, a deep charcoal background with a dark-green radial glow,
-the `LADYBUG` wordmark with `MINI` beneath it, and an amber `BETA` pill in the corner. It
-is a 1024×1024 progressive JPEG at quality 88, which brought the file from 1.29 MB down
-to 97 KB so it sends quickly on mobile data.
+The menu used to be a `gifted-btns` sheet: a quick-reply button row plus a
+`single_select` dropdown of categories. It looked modern on a linked device and fell apart
+everywhere else. On a personal or companion-linked account the native flow is dropped by
+WhatsApp and the client renders whatever plain text the library fell back to, which was
+nothing useful. Worse, the dropdown rows were never actually routed: `handler.js` only
+answered `btn_menu`, `btn_ping` and `btn_help`, so every `menu_cat_*` and `menu_page_*`
+selection was silently discarded. The buttons were decoration on top of a dead end.
 
-The beta emblem is `assets/ladybug-beta-logo.png`, a 512×512 circular badge: an amber
-double ring, a flat-vector top-down ladybug in red with seven black spots, black head and
-antennae, `LADYBUG MINI` arced across the top, `BETA` arced across the bottom, and amber
-stars flanking the sides on a black field. It is used by `.menu beta`, which sends the
-emblem as an image with the beta identity card as its caption: the build label, the loaded
-command count, the prefix, the theme, and a short list of what the bot does. If the emblem
-file is missing the card is sent as text instead, so the view degrades rather than failing.
+So the menu is now a **text card**. No buttons, no dropdown, no interactive payload — one
+beautifully typeset message that renders byte-identically on Android, iOS, Web, Desktop and
+KaiOS, on linked and unlinked accounts alike. Nothing to negotiate with the client means
+nothing to break.
 
-`.menu beta` also answers to `.menu logo` and `.menu about`. The card is 635 characters,
-comfortably inside the caption limit, and it is generated at call time so the command count
-and prefix are always accurate.
+The card is drawn with box characters rather than markdown tables, because box characters
+survive every font WhatsApp ships. `╭────╮` opens and closes the masthead, `┏━ ❖ *SECTIONS*`
+opens a block, `┃` carries each line and `┗━━━━` closes it. Inside that frame the markdown
+that WhatsApp *does* guarantee is used deliberately: `*bold*` for command names and section
+titles, `_italic_` for descriptions and asides, and backticks for anything the user should
+copy — the prefix, a command, a number. The result reads like a printed index rather than a
+chat message.
 
+The masthead is generated at call time, so it is never stale:
+
+```
+╭──────────────────────────
+│ 🐞 *LADYBUG MINI*
+│ _beta channel · v2.1.0-beta_
+╰──────────────────────────
+```
+
+Beneath it sits a two-column stats strip — prefix and command count, uptime and owner — then
+the numbered section list. Sections are ordered for a newcomer rather than alphabetically:
+General first, then Group Admin, Games, Fun, Festive, Prank, Ladybug, Premium, Media,
+Utility, Economy, AI, Info, Download, Anime, Textmaker, Crush, Group, and Owner last. Each
+row is `*01*  🧭  General  · 15`, so the number is the affordance and the count sets
+expectations. A `✦ *Start here*` row follows, listing four commands that actually exist in
+the loaded set — the list is filtered against the command registry, so it can never point at
+a command that was renamed or removed.
+
+### Reply with a number
+
+The navigation that the old buttons pretended to offer now works, and it works by reply. Tap
+and hold the card, hit reply, send `3`, and the Games section arrives. The handler checks for
+this **before** the prefix check, because a bare number has no prefix, and it is deliberately
+conservative about when it fires. In a direct message a bare number is enough. In a group the
+number is ignored unless the message actually quotes the menu card, which is verified by
+reading `contextInfo.stanzaId` off the quoted message across every content type WhatsApp
+uses — extended text, image, video, document and plain conversation. Normal group chat is
+therefore never hijacked by someone typing a number. Sending `0` from inside a section
+returns to the home card, and when a section is long enough to overflow one card the card
+grows a `more` row that pages forward.
+
+Menu state lives in a `Map` keyed by chat id, holding the mode, the ordered section keys, the
+current page, the card's message id and a timestamp. Entries expire after ten minutes and the
+map is pruned at five hundred entries, so a busy bot cannot leak memory through it.
+
+### The subcommands
+
+`.menu` on its own is the home card, at 708 characters — short enough to read on a lock
+screen. `.menu <section>` opens one section and lists every command in it with its
+description on an indented `┃    _desc_` line, which is where the detail lives. `.menu all`
+is the compact full index, every section and every command name with no descriptions. `.menu
+beta` is the identity card. `.menu search <term>` matches against names, aliases and
+descriptions and caps at forty hits with a `_+N more… narrow your search_` tail. `.menu page
+<n>` exists for the rare case where the section list outgrows a single card.
+
+Descriptions are trimmed by `shortDesc()`, which strips a trailing parenthetical aside, drops
+any `— detail` tail, and truncates on a word boundary with an ellipsis, so a section card
+stays scannable instead of turning into paragraphs.
+
+The owner section is filtered out of the home list for non-owners, and `.menu owner` answers
+`🔒 That section is for the bot owner only.` rather than showing a locked section and letting
+someone try. `.list` no longer has its own design — it is a twenty-five-line delegate that
+calls `menu.execute(sock, msg, ['all'], extra)`, so there is exactly one menu in the codebase
+and one place to change it.
+
+### The banner and the beta emblem
+
+The banner is `utils/bot_image.jpg`, read by `localMenuImage()` in
+`commands/general/menu.js`. Replacing that one file changes the banner everywhere, because
+nothing else references it and no URL is involved — which also means the banner works when
+the API is down. The artwork is a glossy 3D ladybug with its wings half open over
+translucent amber underwings, seven black spots, a deep charcoal background with a dark-green
+radial glow, the `LADYBUG` wordmark with `MINI` beneath it, and an amber `BETA` pill in the
+corner. It is a 1024×1024 progressive JPEG at quality 88, which brought the file from 1.29 MB
+down to 97 KB so it sends quickly on mobile data.
+
+The beta emblem is `assets/ladybug-beta-logo.png`, a 512×512 circular badge: an amber double
+ring, a flat-vector top-down ladybug in red with seven black spots, black head and antennae,
+`LADYBUG MINI` arced across the top, `BETA` arced across the bottom, and amber stars flanking
+the sides on a black field. `.menu beta` — also `.menu logo` and `.menu about` — sends the
+emblem as an image with the identity card as its caption: the prefix, the loaded command
+count, the build label, the theme, and a short block on what beta actually means.
+
+Captions are not free. WhatsApp truncates them, so `sendCard()` carries the text as the
+banner's caption only when it fits inside a 950-character budget. Anything longer is sent as
+two messages — the banner alone, then the text — so a long section is never silently cut off
+mid-sentence. The beta card at 646 characters rides the caption; a full section card at
+1,400–1,600 characters does not. If the banner file is missing the card is still sent as
+text, so the view degrades rather than failing.
