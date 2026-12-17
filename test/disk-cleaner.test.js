@@ -11,7 +11,7 @@ const ok = (name, fn) => { fn(); pass++; console.log('  \u2713 ' + name); };
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dc-test-'));
 const tmp = path.join(root, 'tmp'); const data = path.join(root, 'data'); const home = path.join(root, 'home');
 const storage = path.join(data, 'storage');
-for (const d of [tmp, data, home, path.join(storage, '.tmp'), path.join(storage, 'u', '1'), path.join(data, 'sessions'), path.join(data, 'ledger', 'b1'), path.join(home, '.npm', '_logs'), path.join(home, '.npm', '_cacache')]) fs.mkdirSync(d, { recursive: true });
+for (const d of [tmp, data, home, path.join(storage, '.tmp'), path.join(storage, 'u', '1'), path.join(data, 'sessions'), path.join(data, 'ledger', 'b1'), path.join(home, '.npm', '_logs'), path.join(home, '.npm', '_cacache'), path.join(home, '.npm-cache', '_cacache'), path.join(home, '.npm-cache', '_logs'), path.join(home, '.cache'), path.join(home, '.tmp'), path.join(data, 'logs')]) fs.mkdirSync(d, { recursive: true });
 
 const write = (p, ageHours, size = 1000) => {
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -39,6 +39,13 @@ write(path.join(data, 'sessions', 'abc.json.tmp'), 5);// stale write temp -> rem
 write(path.join(data, 'ledger', 'b1', 'chat.jsonl'), 999); // chat ledger -> kept
 write(path.join(home, '.npm', '_logs', 'x.log'), 48);// stale npm log -> removed
 write(path.join(home, '.npm', '_cacache', 'blob'), 1);// npm cache -> kept unless disk is full
+write(path.join(home, '.npm-cache', '_cacache', 'blob2'), 1);      // panel npm cache -> same rule
+write(path.join(home, '.npm-cache', '_logs', 'y.log'), 48);        // panel npm log -> removed
+write(path.join(home, '.cache', 'node-gyp', 'hdr'), 96);           // panel build cache -> 3d+ goes
+write(path.join(home, '.cache', 'fresh', 'hdr'), 1);               // fresh cache -> kept
+write(path.join(home, '.tmp', 'scratch.bin'), 48);                 // panel scratch -> 24h+ goes
+write(path.join(data, 'logs', 'old.log'), 24 * 10);                // app log 10d old -> removed
+write(path.join(data, 'logs', 'today.log'), 1);                    // app log 1h old -> kept
 
 let pct = 40;
 const cleaner = create({ dataDir: data, tmpDir: tmp, homeDir: home, storageDir: storage, highPct: 85,
@@ -69,6 +76,14 @@ ok('user data, database, sessions and ledger are never touched', () => {
   assert.ok(has(path.join(data, 'ledger', 'b1', 'chat.jsonl')));
 });
 ok('npm cache survives a normal sweep', () => assert.ok(has(path.join(home, '.npm', '_cacache', 'blob'))));
+ok('panel caches: stale build cache, panel scratch and old logs go; fresh ones stay', () => {
+  assert.ok(!has(path.join(home, '.npm-cache', '_logs', 'y.log')));
+  assert.ok(!has(path.join(home, '.cache', 'node-gyp')));
+  assert.ok(has(path.join(home, '.cache', 'fresh')));
+  assert.ok(!has(path.join(home, '.tmp', 'scratch.bin')));
+  assert.ok(!has(path.join(data, 'logs', 'old.log')));
+  assert.ok(has(path.join(data, 'logs', 'today.log')));
+});
 ok('a nearly full disk triggers a deep sweep (fresher scratch + npm cache)', () => {
   pct = 92;
   write(path.join(tmp, 'ytv-3.mp4'), 0.5); // 30 min old
@@ -80,6 +95,21 @@ ok('a nearly full disk triggers a deep sweep (fresher scratch + npm cache)', () 
 });
 ok('the last 10 minutes of scratch is still protected in a deep sweep', () => {
   assert.ok(has(path.join(tmp, 'ytv-2.mp4')));
+});
+ok('a deep sweep drops every package cache, including the panel ones', () => {
+  assert.ok(!has(path.join(home, '.npm-cache', '_cacache')));
+});
+ok('the low-free-space trigger is ignored on a tiny volume (unit tests, overlays)', () => {
+  const tiny = create({ dataDir: data, tmpDir: tmp, homeDir: home, storageDir: storage, highPct: 99,
+    freeMb: 512, diskInfo: () => ({ totalBytes: 100, freeBytes: 60 }) });
+  assert.strictEqual(tiny.clean().deep, false);
+});
+ok('the low-free-space trigger fires on a real volume', () => {
+  const big = create({ dataDir: data, tmpDir: tmp, homeDir: home, storageDir: storage, highPct: 99,
+    freeMb: 512, diskInfo: () => ({ totalBytes: 10 * 1024 ** 3, freeBytes: 100 * 1024 ** 2 }) });
+  const r = big.clean();
+  assert.strictEqual(r.deep, true);
+  assert.strictEqual(r.reason, 'timer');
 });
 ok('status reports disk usage and the last run', () => {
   const s = cleaner.status();
