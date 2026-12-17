@@ -1,0 +1,546 @@
+/* =====================================================================
+   Ladybug Cloud — BETA EXPERIENCE layer  ·  v1.4.0-beta.1
+   ---------------------------------------------------------------------
+   Loaded after beta.css, so this is the last word on the beta experience.
+   beta.css styles the beta *look*; this file styles the beta *programme*:
+
+     1.  programme tokens
+     2.  the beta ribbon (in-flow, dismissible)
+     3.  the beta welcome sheet (first run, per device)
+     4.  the feedback launcher (floating action button)
+     5.  beta feature chips + "new in beta" marks
+     6.  the beta status strip (channel · build · uptime)
+     7.  coverage for the app shell and the WhatsApp client
+     8.  offline / loading screens
+     9.  motion, contrast, print, responsive
+   ===================================================================== */
+
+/* ------------------------------------------------------- 1. programme tokens */
+:root {
+  --bx-amber: #f59e0b;
+  --bx-amber-hi: #fbbf24;
+  --bx-violet: #8b5cf6;
+  --bx-violet-hi: #a78bfa;
+  --bx-ink: #1a1200;
+  --bx-glass: rgba(20, 12, 43, .82);
+  --bx-glass-hi: rgba(27, 16, 56, .94);
+  --bx-line: rgba(167, 139, 250, .26);
+  --bx-line-hi: rgba(167, 139, 250, .5);
+  --bx-glow: 0 18px 48px -22px rgba(139, 92, 246, .85);
+  --bx-amber-glow: 0 10px 30px -12px rgba(245, 158, 11, .75);
+  --bx-hairline: linear-gradient(90deg, #f59e0b 0%, #fbbf24 16%, #a78bfa 44%, #8b5cf6 70%, #6d28d9 100%);
+  --bx-ease: cubic-bezier(.2, .8, .25, 1);
+}
+
+/* ------------------------------------------------------------ 2. beta ribbon */
+/* In flow at the very top of the document. The nav is sticky at top:0, so the
+   ribbon scrolls away naturally and never fights the header for space. */
+.bx-ribbon {
+  position: relative;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 46px 8px 18px;
+  font: 600 12.5px/1.5 var(--sans, system-ui);
+  color: var(--text, #f1ecff);
+  background:
+    linear-gradient(90deg, rgba(245, 158, 11, .16), rgba(139, 92, 246, .18) 55%, rgba(109, 40, 217, .16)),
+    rgba(11, 6, 24, .92);
+  border-bottom: 1px solid var(--bx-line);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  text-align: center;
+}
+.bx-ribbon::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--bx-hairline);
+  opacity: .95;
+}
+.bx-ribbon-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bx-amber-hi);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, .18), 0 0 12px rgba(245, 158, 11, .8);
+  animation: bx-pulse 2.6s var(--bx-ease) infinite;
+}
+@keyframes bx-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(.72); opacity: .55; }
+}
+.bx-ribbon strong {
+  font: 800 10.5px/1.6 var(--mono, ui-monospace);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--bx-ink);
+  background: linear-gradient(135deg, #fbbf24, #f59e0b 60%, #d97706);
+  border-radius: 999px;
+  padding: 1px 9px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3);
+}
+.bx-ribbon-text { color: var(--text-dim, #cfc3ee); }
+.bx-ribbon-text b { color: var(--text, #f1ecff); font-weight: 700; }
+.bx-ribbon-act {
+  font: 700 12px/1 var(--sans, system-ui);
+  color: var(--text, #f1ecff);
+  background: rgba(167, 139, 250, .14);
+  border: 1px solid var(--bx-line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .16s var(--bx-ease), border-color .16s var(--bx-ease), transform .12s var(--bx-ease);
+}
+.bx-ribbon-act:hover {
+  background: rgba(167, 139, 250, .26);
+  border-color: var(--bx-line-hi);
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+.bx-ribbon-act:active { transform: translateY(0); }
+.bx-ribbon-close {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--faint, #8574b8);
+  font: 700 16px/1 var(--sans, system-ui);
+  cursor: pointer;
+  transition: color .15s, background .15s;
+}
+.bx-ribbon-close:hover { color: var(--text, #f1ecff); background: rgba(167, 139, 250, .16); }
+
+/* ------------------------------------------------------ 3. beta welcome sheet */
+.bx-back {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(6, 3, 16, .74);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  backdrop-filter: blur(10px) saturate(130%);
+  animation: bx-fade .22s var(--bx-ease);
+}
+@keyframes bx-fade { from { opacity: 0; } to { opacity: 1; } }
+.bx-sheet {
+  position: relative;
+  width: min(620px, 100%);
+  max-height: min(86vh, 760px);
+  overflow: auto;
+  padding: 30px 30px 24px;
+  border-radius: 22px;
+  border: 1px solid var(--bx-line-hi);
+  background:
+    radial-gradient(560px 260px at 88% -14%, rgba(139, 92, 246, .3), transparent 64%),
+    radial-gradient(420px 240px at -10% 4%, rgba(245, 158, 11, .12), transparent 60%),
+    var(--bx-glass-hi);
+  box-shadow: var(--bx-glow), inset 0 1px 0 rgba(255, 255, 255, .06);
+  animation: bx-rise .3s var(--bx-ease);
+}
+@keyframes bx-rise {
+  from { opacity: 0; transform: translateY(14px) scale(.985); }
+  to   { opacity: 1; transform: none; }
+}
+.bx-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  border-radius: 22px 22px 0 0;
+  background: var(--bx-hairline);
+}
+.bx-sheet-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 800 10.5px/1.6 var(--mono, ui-monospace);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--bx-amber-hi);
+}
+.bx-sheet h2 {
+  margin: 10px 0 8px;
+  font: 800 27px/1.15 var(--display, system-ui);
+  letter-spacing: -.03em;
+  color: var(--text, #f1ecff);
+  text-wrap: balance;
+}
+.bx-sheet-lead {
+  margin: 0 0 20px;
+  color: var(--muted, #b3a3dc);
+  font-size: 14.5px;
+  line-height: 1.6;
+  max-width: 54ch;
+}
+.bx-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+.bx-list li {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(167, 139, 250, .16);
+  background: rgba(139, 92, 246, .07);
+}
+.bx-list .bx-ico {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  font-size: 16px;
+  background: linear-gradient(135deg, rgba(251, 191, 36, .22), rgba(139, 92, 246, .22));
+  border: 1px solid var(--bx-line);
+}
+.bx-list b {
+  display: block;
+  font: 700 14px/1.35 var(--display, system-ui);
+  color: var(--text, #f1ecff);
+  letter-spacing: -.01em;
+}
+.bx-list span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.8px;
+  line-height: 1.55;
+  color: var(--muted, #b3a3dc);
+}
+.bx-sheet-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 18px;
+  border-top: 1px solid rgba(167, 139, 250, .16);
+}
+.bx-sheet-foot .bx-spacer { flex: 1; }
+.bx-sheet-note {
+  font: 500 11.5px/1.5 var(--mono, ui-monospace);
+  color: var(--faint, #8574b8);
+}
+.bx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 11px;
+  border: 1px solid var(--bx-line);
+  background: rgba(139, 92, 246, .1);
+  color: var(--text, #f1ecff);
+  font: 700 13.5px/1.2 var(--sans, system-ui);
+  cursor: pointer;
+  transition: background .16s, border-color .16s, transform .12s;
+}
+.bx-btn:hover { background: rgba(139, 92, 246, .2); border-color: var(--bx-line-hi); transform: translateY(-1px); }
+.bx-btn-primary {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #a78bfa, #8b5cf6 50%, #6d28d9);
+  box-shadow: 0 12px 26px -14px rgba(139, 92, 246, .95);
+}
+.bx-btn-primary:hover { background: linear-gradient(135deg, #b9a3ff, #9b6ff8 50%, #7c3aed); }
+.bx-btn-beta {
+  color: var(--bx-ink);
+  border-color: transparent;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b 60%, #d97706);
+  box-shadow: var(--bx-amber-glow);
+}
+.bx-btn-beta:hover { background: linear-gradient(135deg, #ffd15c, #fbbf24 60%, #f59e0b); }
+.bx-btn-ghost { background: transparent; border-color: transparent; color: var(--muted, #b3a3dc); }
+.bx-btn-ghost:hover { background: rgba(167, 139, 250, .12); color: var(--text, #f1ecff); }
+
+/* -------------------------------------------------------- 4. feedback launcher */
+.bx-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9985;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px 10px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--bx-line-hi);
+  background: var(--bx-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  color: var(--text, #f1ecff);
+  font: 700 12.5px/1 var(--sans, system-ui);
+  cursor: pointer;
+  box-shadow: 0 14px 34px -18px rgba(6, 2, 18, .95), inset 0 1px 0 rgba(255, 255, 255, .07);
+  transition: transform .16s var(--bx-ease), border-color .16s, box-shadow .16s;
+}
+.bx-fab:hover {
+  transform: translateY(-2px);
+  border-color: var(--bx-amber);
+  box-shadow: 0 18px 40px -18px rgba(6, 2, 18, .95), var(--bx-amber-glow);
+}
+.bx-fab:active { transform: translateY(0); }
+.bx-fab-ico {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 13px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b 60%, #d97706);
+  color: var(--bx-ink);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3);
+}
+.bx-fab-label { letter-spacing: .01em; }
+
+/* ------------------------------------------------- 5. beta chips + new marks */
+.bx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 800 9.5px/1.7 var(--mono, ui-monospace);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--bx-amber-hi);
+  background: rgba(245, 158, 11, .12);
+  border: 1px solid rgba(245, 158, 11, .34);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.bx-chip::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+.bx-chip-violet { color: var(--bx-violet-hi); background: rgba(139, 92, 246, .14); border-color: rgba(139, 92, 246, .38); }
+.bx-new {
+  position: relative;
+}
+.bx-new::after {
+  content: 'new';
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font: 800 8.5px/1.6 var(--mono, ui-monospace);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--bx-ink);
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  box-shadow: 0 4px 12px -6px rgba(245, 158, 11, .9);
+}
+
+/* -------------------------------------------------------- 6. beta status strip */
+.bx-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 13px;
+  border-radius: 11px;
+  border: 1px dashed rgba(245, 158, 11, .34);
+  background: rgba(245, 158, 11, .07);
+  font: 500 12px/1.5 var(--mono, ui-monospace);
+  color: var(--muted, #b3a3dc);
+}
+.bx-strip b { color: var(--bx-amber-hi); font-weight: 700; }
+.bx-strip .bx-sep { width: 1px; height: 12px; background: rgba(245, 158, 11, .3); }
+
+/* ------------------------------------------- 7. app shell + WhatsApp client */
+/* Inside the installed app and the full-screen WhatsApp client the chrome is the
+   product: no ribbon, no welcome sheet, no floating button. The beta identity
+   still comes through in the accents below. */
+html[data-app="1"] .bx-ribbon,
+html[data-appweb="1"] .bx-ribbon,
+html[data-app="1"] .bx-fab,
+html[data-appweb="1"] .bx-fab,
+body[data-page="/web"] .bx-ribbon,
+body[data-page="/web"] .bx-fab,
+body[data-page="/web"] .bx-back { display: none !important; }
+
+html[data-beta="1"] .nav { border-bottom-color: rgba(167, 139, 250, .24); }
+html[data-beta="1"] .nav.scrolled { box-shadow: 0 12px 34px -20px rgba(139, 92, 246, .9); }
+
+/* Console panels get the beta hairline on their header, so the whole product
+   reads as one channel rather than a site with a banner bolted on. */
+html[data-beta="1"] .panel-head,
+html[data-beta="1"] .card-head {
+  border-bottom-color: rgba(167, 139, 250, .18);
+}
+html[data-beta="1"] .badge-beta,
+html[data-beta="1"] .beta-tag { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3), 0 4px 14px -6px rgba(245, 158, 11, .9); }
+
+/* ---------------------------------------------- 8. offline + loading screens */
+.bx-offline {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  text-align: center;
+  color: #f1ecff;
+  background-color: #0b0618;
+  background-image:
+    radial-gradient(900px 520px at 80% -12%, rgba(139, 92, 246, .28), transparent 62%),
+    radial-gradient(700px 420px at -6% 8%, rgba(245, 158, 11, .1), transparent 58%),
+    radial-gradient(600px 600px at 50% 118%, rgba(109, 40, 217, .2), transparent 60%);
+  font: 15px/1.55 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+.bx-offline::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--bx-hairline);
+}
+.bx-offline-card {
+  width: min(420px, 100%);
+  padding: 30px 26px 26px;
+  border-radius: 20px;
+  border: 1px solid rgba(167, 139, 250, .26);
+  background: rgba(20, 12, 43, .86);
+  box-shadow: 0 30px 70px -34px rgba(6, 2, 18, .98), inset 0 1px 0 rgba(255, 255, 255, .05);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.bx-offline-mark {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  font-size: 24px;
+  background: linear-gradient(135deg, rgba(251, 191, 36, .24), rgba(139, 92, 246, .26));
+  border: 1px solid rgba(167, 139, 250, .3);
+}
+.bx-offline h1 {
+  margin: 0 0 8px;
+  font: 800 23px/1.2 'Bricolage Grotesque', 'Instrument Sans', system-ui;
+  letter-spacing: -.03em;
+}
+.bx-offline p { margin: 0 0 20px; color: #b3a3dc; font-size: 14px; }
+.bx-offline .bx-btn { width: 100%; }
+.bx-offline-foot {
+  margin-top: 16px;
+  font: 500 11px/1.5 ui-monospace, 'JetBrains Mono', monospace;
+  color: #8574b8;
+}
+.bx-offline .bx-dots {
+  display: inline-flex;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+.bx-offline .bx-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fbbf24;
+  opacity: .35;
+  animation: bx-dot 1.2s var(--bx-ease) infinite;
+}
+.bx-offline .bx-dots i:nth-child(2) { animation-delay: .15s; background: #a78bfa; }
+.bx-offline .bx-dots i:nth-child(3) { animation-delay: .3s; background: #8b5cf6; }
+@keyframes bx-dot {
+  0%, 100% { opacity: .25; transform: translateY(0); }
+  50%      { opacity: 1; transform: translateY(-3px); }
+}
+
+/* ------------------------------------ 9. motion, contrast, print, responsive */
+@media (prefers-reduced-motion: reduce) {
+  .bx-ribbon-dot,
+  .bx-offline .bx-dots i { animation: none !important; }
+  .bx-back, .bx-sheet { animation: none !important; }
+  .bx-fab, .bx-btn, .bx-ribbon-act, .bx-fab:hover { transform: none !important; transition: none !important; }
+}
+@media (prefers-contrast: more) {
+  .bx-ribbon { border-bottom-width: 2px; }
+  .bx-sheet, .bx-offline-card { border-width: 2px; }
+  .bx-ribbon-text { color: #f1ecff; }
+}
+@media print {
+  .bx-ribbon, .bx-fab, .bx-back, .bx-strip { display: none !important; }
+}
+@media (max-width: 720px) {
+  .bx-ribbon { padding: 7px 40px 7px 12px; font-size: 12px; gap: 8px; }
+  .bx-ribbon-text { display: none; }
+  .bx-fab { right: 12px; bottom: 12px; padding: 9px 13px 9px 10px; }
+  .bx-fab-label { display: none; }
+  .bx-sheet { padding: 24px 20px 20px; border-radius: 18px; }
+  .bx-sheet h2 { font-size: 22px; }
+  .bx-list li { grid-template-columns: 30px 1fr; padding: 11px 12px; }
+  .bx-list .bx-ico { width: 30px; height: 30px; font-size: 14px; }
+  .bx-sheet-foot .bx-spacer { display: none; }
+  .bx-sheet-foot .bx-btn { flex: 1 1 100%; }
+}
+
+/* ------------------------------------------ 10. launcher stacking + fit fixes */
+/* The PWA install pill owns the bottom-right corner when it is visible; the
+   feedback launcher steps above it rather than fighting for the same pixels. */
+.bx-fab-stacked { bottom: 74px; }
+@media (max-width: 720px) {
+  .bx-fab-stacked { bottom: 68px; }
+}
+
+/* A tall sheet scrolls inside itself; the fade at the top edge signals there is
+   more above, so the first line is never mistaken for the heading. */
+.bx-sheet {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 139, 250, .45) transparent;
+  overscroll-behavior: contain;
+}
+.bx-sheet::-webkit-scrollbar { width: 8px; }
+.bx-sheet::-webkit-scrollbar-thumb { background: rgba(167, 139, 250, .4); border-radius: 99px; }
+.bx-sheet:focus { outline: none; }
+
+/* --------------------------------------------- 11. compact sheet + sticky CTA */
+/* On short windows the welcome sheet scrolls, so the action row sticks to the
+   bottom edge of the sheet instead of disappearing below the fold. */
+.bx-sheet { display: flex; flex-direction: column; }
+.bx-sheet-foot {
+  position: sticky;
+  bottom: 0;
+  margin: 4px -30px -24px;
+  padding: 14px 30px 18px;
+  background: linear-gradient(180deg, rgba(27, 16, 56, 0), rgba(27, 16, 56, .97) 46%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid rgba(167, 139, 250, .16);
+}
+.bx-list { gap: 8px; }
+.bx-list li { padding: 10px 13px; }
+.bx-list span { font-size: 12.4px; }
+.bx-sheet-lead { margin-bottom: 16px; }
+@media (max-width: 720px) {
+  .bx-sheet-foot { margin: 4px -20px -20px; padding: 12px 20px 16px; }
+  .bx-list li { padding: 9px 11px; }
+}
+
+/* breathing room between the last content block and the sticky action row */
+.bx-sheet .bx-strip { margin-bottom: 12px !important; }

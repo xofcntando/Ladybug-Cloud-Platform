@@ -20,6 +20,12 @@ which runs on real account data but performs no actions.
 See **[ROADMAP_2027.md](ROADMAP_2027.md)** for the state machine, the API, the
 scoring model and the playbook.
 
+## 🧪 The Beta Experience — v1.4.0-beta.1
+
+The beta is no longer just a skin. `public/css/beta-experience.css` and `public/js/beta-experience.js` add the programme around the look: a dismissible ribbon that says you are on the beta channel, a first-run welcome sheet that explains what beta means here in five cards, and a floating feedback launcher that files a prefilled GitHub issue with the channel, version, page, build stamp, timestamp and browser already attached. The layer marks the document with `data-beta="1"` so CSS and tests can hook onto the channel, exposes `window.LB_BETA` (`welcome()`, `feedback()`, `issueUrl()`, `reset()`), and stays completely out of the way inside the installed app and the full-screen WhatsApp client, where the chrome is the product. The three standalone offline and loading shells — desktop, iOS and Android — moved onto the same indigo-and-amber palette with the beta hairline and the version stamp. The service worker is now `ladybug-v39-beta` and precaches both files, so an installed app picks the layer up on its next activation. Full write-up in **[BETA_EXPERIENCE.md](BETA_EXPERIENCE.md)**.
+
+---
+
 ## 🌌 Aurora — advanced UI & Command Center
 
 The console now ships with **Aurora**, a second design layer and a new home page.

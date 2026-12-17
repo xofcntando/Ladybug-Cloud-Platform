@@ -1,6 +1,61 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Offline</title>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#050a1a;color:#cfe0ff;font:16px system-ui;text-align:center">
-<div style="padding:28px"><div style="font-size:54px">📡</div><h2 style="margin:10px 0 6px">Can't reach WhatsApp</h2>
-<p style="color:#8fa4d4;max-width:320px;margin:0 auto 20px;line-height:1.5">Check your internet connection. Your chats are safe on the server.</p>
-<button onclick="location.href='https://lbcloud.ntando.bot.cd/#/web'" style="background:linear-gradient(90deg,#4f8cff,#3de0b0);border:0;border-radius:12px;padding:13px 28px;font-size:16px;font-weight:600;color:#04101f">Try again</button></div>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Offline · Ladybug Cloud Beta</title>
+<meta name="theme-color" content="#0b0618">
+<style>
+  :root{--ink:#0b0618;--text:#f1ecff;--muted:#b3a3dc;--faint:#8574b8;--line:rgba(167,139,250,.26)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    display:grid;place-items:center;padding:28px;text-align:center;color:var(--text);
+    background-color:var(--ink);
+    background-image:
+      radial-gradient(900px 520px at 80% -12%,rgba(139,92,246,.28),transparent 62%),
+      radial-gradient(700px 420px at -6% 8%,rgba(245,158,11,.10),transparent 58%),
+      radial-gradient(600px 600px at 50% 118%,rgba(109,40,217,.20),transparent 60%);
+    font:15px/1.55 system-ui,'Instrument Sans',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  body::before{content:'';position:fixed;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,#f59e0b,#fbbf24 16%,#a78bfa 44%,#8b5cf6 70%,#6d28d9)}
+  .card{
+    width:min(400px,100%);padding:28px 24px 22px;border-radius:20px;
+    border:1px solid var(--line);background:rgba(20,12,43,.86);
+    box-shadow:0 30px 70px -34px rgba(6,2,18,.98),inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .mark{
+    width:56px;height:56px;margin:0 auto 14px;display:grid;place-items:center;border-radius:17px;font-size:26px;
+    background:linear-gradient(135deg,rgba(251,191,36,.24),rgba(139,92,246,.26));
+    border:1px solid rgba(167,139,250,.3);
+  }
+  .tag{
+    display:inline-flex;padding:2px 9px;border-radius:999px;
+    font:800 10px/1.7 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;
+    color:#1a1200;background:linear-gradient(135deg,#fbbf24,#f59e0b 60%,#d97706);
+  }
+  h1{margin:10px 0 6px;font:800 22px/1.22 'Bricolage Grotesque',system-ui;letter-spacing:-.03em}
+  p{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.5}
+  button{
+    width:100%;padding:13px 20px;border:0;border-radius:12px;cursor:pointer;
+    font:700 15px/1.2 'Instrument Sans',system-ui;color:#fff;
+    background:linear-gradient(135deg,#a78bfa,#8b5cf6 50%,#6d28d9);
+    box-shadow:0 12px 26px -14px rgba(139,92,246,.95);
+  }
+  button:focus-visible{outline:2px solid #fbbf24;outline-offset:3px}
+  .foot{margin-top:15px;font:500 10.5px/1.5 ui-monospace,monospace;color:var(--faint)}
+</style>
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>
+</head>
+<body>
+  <div class="card">
+    <div class="mark">&#128225;</div>
+    <div><span class="tag">Beta</span></div>
+    <h1>Can't reach WhatsApp</h1>
+    <p>Check your internet connection. Your chats are safe on the server.</p>
+    <button onclick="location.href='https://lbcloud.ntando.bot.cd/#/web'">Try again</button>
+    <div class="foot">Ladybug Cloud Beta &middot; v1.4.0-beta.1</div>
+  </div>
+</body>
+</html>
