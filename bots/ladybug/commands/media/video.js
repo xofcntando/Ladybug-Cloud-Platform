@@ -12,6 +12,7 @@ const APIs = require('../../utils/api');
 const config = require('../../config');
 const { ytdlpVideo } = require('../../utils/ytdlp');
 const guard = require('../../utils/dlGuard');
+const theme = require('../../utils/ladybugTheme');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -114,7 +115,7 @@ module.exports = {
   aliases: ['ytvideo', 'ytmp4', 'mp4'],
   category: 'media',
   description: 'Download video from YouTube',
-  usage: '.video <song name or YouTube link>',
+  usage: '.video <name or link>  |  .video doc <name or link>',
 
   async execute(sock, msg, args) {
     const chatId = msg.key.remoteJid;
@@ -131,8 +132,14 @@ module.exports = {
 
   async run(sock, msg, args) {
     try {
-      const text = args.join(' ').trim();
       const chatId = msg.key.remoteJid;
+      const a = [...args];
+      let wantDoc = false;
+      if (['doc', 'document', 'file', 'mp4'].includes(String(a[0] || '').toLowerCase()) && a.length > 1) {
+        wantDoc = true;
+        a.shift();
+      }
+      const text = a.join(' ').trim();
 
       if (!text) {
         return await sock.sendMessage(
@@ -142,7 +149,14 @@ module.exports = {
         );
       }
 
-      await sock.sendMessage(chatId, { text: '⏳ Fetching video, please wait...' }, { quoted: msg });
+      const waitCard = [
+        theme.header('Video Download'),
+        theme.line('\u{1F50E} *Searching:* ' + text.slice(0, 80)),
+        theme.divider(),
+        theme.line('\u23F3 Fetching your video, please wait\u2026'),
+        theme.footer(),
+      ].join('\n');
+      await sock.sendMessage(chatId, { text: waitCard }, { quoted: msg });
 
       let result;
       try {
@@ -163,15 +177,37 @@ module.exports = {
         throw new Error('Could not obtain video download link');
       }
 
-      await sock.sendMessage(
-        chatId,
-        {
-          video: { url: result.dl_url },
-          caption: `${result.title || ''}\nPowered by Ladybug`.trim(),
-          mimetype: 'video/mp4',
-        },
-        { quoted: msg }
-      );
+      const vTitle = (result.title || 'Video').trim();
+      const vCaption = [
+        theme.header('Video Ready'),
+        theme.line('\u{1F3AC} *' + vTitle + '*'),
+        theme.divider(),
+        theme.row(theme.ICON.tag, 'Format', 'MP4'),
+        theme.row(theme.ICON.bolt, 'Quality', (result.quality || DEFAULT_QUALITY) + 'p'),
+        result.duration ? theme.row(theme.ICON.clock, 'Duration', String(result.duration)) : null,
+        theme.row(theme.ICON.bug, 'Source', 'Ladybug API'),
+        theme.footer(),
+      ].filter(Boolean).join('\n');
+
+      if (wantDoc) {
+        const buf = (await axios.get(result.dl_url, { responseType: 'arraybuffer', timeout: 180000, headers: { 'User-Agent': UA } })).data;
+        await sock.sendMessage(
+          chatId,
+          {
+            document: Buffer.from(buf),
+            mimetype: 'video/mp4',
+            fileName: (vTitle.replace(/[^\w\s-]/g, '').trim() || 'video') + '.mp4',
+            caption: vCaption,
+          },
+          { quoted: msg }
+        );
+      } else {
+        await sock.sendMessage(
+          chatId,
+          { video: { url: result.dl_url }, caption: vCaption, mimetype: 'video/mp4' },
+          { quoted: msg }
+        );
+      }
     } catch (err) {
       console.error('Video command error:', err);
       await sock.sendMessage(

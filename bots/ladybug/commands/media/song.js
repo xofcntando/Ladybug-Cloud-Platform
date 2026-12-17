@@ -13,6 +13,7 @@ const { toAudio, toPTT } = require('../../utils/converter');
 const { ytdlpAudio } = require('../../utils/ytdlp');
 const config = require('../../config');
 const guard = require('../../utils/dlGuard');
+const theme = require('../../utils/ladybugTheme');
 
 // gifted-btns is optional: never let a missing module break the downloader.
 let sendButtons = null;
@@ -361,7 +362,7 @@ async function sendSuggestions(sock, chatId, msg, video) {
       .slice(0, 3);
     if (!picks.length) return;
     const lines = picks.map((v, i) => `${i + 1}. ${v.title}${v.timestamp ? ` (${v.timestamp})` : ''}\n   .song ${v.title.slice(0, 60)}`);
-    await sock.sendMessage(chatId, { text: `More like this:\n${lines.join('\n')}\n\nPowered by Ladybug` }, { quoted: msg });
+    await sock.sendMessage(chatId, { text: [theme.header('More Like This'), ...lines.map((l) => theme.line(l)), theme.footer()].join('\n') }, { quoted: msg });
   } catch (e) {
     console.log('[song] suggestions skipped:', e.message);
   }
@@ -420,7 +421,7 @@ module.exports = {
   aliases: ['music', 'yta', 'mp3', 'songdl'],
   category: 'media',
   description: 'Download audio from YouTube',
-  usage: '.song <song name or YouTube link>  |  .song doc <name>  |  .song voice <name>',
+  usage: '.song <name or link>  |  .song doc <name>  |  .song voice <name>',
 
   async execute(sock, msg, args, extra = {}) {
     const chatId = msg.key.remoteJid;
@@ -444,6 +445,13 @@ module.exports = {
       let mode = null;
       let video = null;
       let rest = [...args];
+
+      // `.mp3 <name>` means "give me the file", so it defaults to a document.
+      try {
+        const body = (msg.message?.conversation || msg.message?.extendedTextMessage?.text || '').trim();
+        const invoked = body.replace(/^[^\w]+/, '').split(/\s+/)[0].toLowerCase();
+        if (invoked === 'mp3') mode = 'document';
+      } catch (_) {}
 
       if (rest[0] === '__pick') {
         // Button tap: .song __pick <audio|document|voice>
@@ -474,7 +482,15 @@ module.exports = {
           return await sock.sendMessage(chatId, { text: '❌ No results found on YouTube.' }, { quoted: msg });
         }
 
-        const caption = `${video.title || 'YouTube Audio'}\nDuration: ${video.timestamp || '-'}\nPowered by Ladybug`;
+        const caption = [
+          theme.header('Song Found'),
+          theme.line('\u{1F3B5} *' + (video.title || 'YouTube Audio') + '*'),
+          theme.divider(),
+          theme.row(theme.ICON.clock, 'Duration', video.timestamp || '-'),
+          theme.row(theme.ICON.tag, 'Mode', mode === 'document' ? 'MP3 file' : mode === 'voice' ? 'Voice note' : 'Audio'),
+          theme.line('\u23F3 Downloading\u2026'),
+          theme.footer(),
+        ].join('\n');
         const hasThumb = video.thumbnail && /^https?:\/\//i.test(video.thumbnail);
 
         if (!mode) {
@@ -602,7 +618,20 @@ module.exports = {
       if (mode === 'document') {
         await sock.sendMessage(
           chatId,
-          { document: finalBuffer, mimetype: finalMimetype, fileName: `${safeTitle}.${finalExtension}`, caption: `${safeTitle}\nPowered by Ladybug` },
+          {
+            document: finalBuffer,
+            mimetype: finalMimetype,
+            fileName: `${safeTitle}.${finalExtension}`,
+            caption: [
+              theme.header('Song Ready'),
+              theme.line('\u{1F3B5} *' + safeTitle + '*'),
+              theme.divider(),
+              theme.row(theme.ICON.disk, 'File', `${safeTitle}.${finalExtension}`),
+              theme.row(theme.ICON.tag, 'Type', 'MP3 document'),
+              theme.row(theme.ICON.bug, 'Source', 'Ladybug API'),
+              theme.footer(),
+            ].join('\n'),
+          },
           { quoted: msg }
         );
       } else if (mode === 'voice') {
