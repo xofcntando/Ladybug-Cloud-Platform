@@ -1,61 +1,105 @@
 /**
- * Menu Command - Button-based command browser
+ * Menu Command — the beta text menu
  *
- * Default view: image + quick-reply buttons + a tappable category picker.
- * `.menu all`      -> compact full text listing
- * `.menu <category>` -> every command in that category with descriptions
- * `.menu page <n>`   -> category page (used by the "More" row)
- * `.menu beta`      -> beta identity card with the beta emblem
+ * No buttons, no dropdown lists. One beautifully typeset card that renders
+ * identically on every WhatsApp build, plus reply-a-number navigation.
  *
- * Falls back to plain text when interactive buttons are unavailable, so the
- * menu still works on WhatsApp builds that do not render native flow messages.
+ *   .menu                 home card — every section, numbered
+ *   .menu <section>       one section, every command with its description
+ *   .menu all             the full index, compact
+ *   .menu beta            the beta identity card
+ *   .menu search <term>   find a command by name or description
+ *   .menu page <n>        paged home (only when sections overflow one card)
+ *
+ * Navigation: reply to the menu message with a section number. In a direct
+ * chat a bare number works too. Nothing is ever guessed from unrelated chat.
  */
 
 const config = require('../../config');
 const { loadCommands } = require('../../utils/commandLoader');
 
-let sendButtons;
-let sendInteractiveMessage;
-try {
-  ({ sendButtons, sendInteractiveMessage } = require('gifted-btns'));
-} catch {
-  sendButtons = null;
-  sendInteractiveMessage = null;
+const BOT_VERSION = 'v2.1.0-beta';
+const PER_PAGE = 12;
+const STATE_TTL = 10 * 60 * 1000;
+
+/* ------------------------------------------------------------------ design */
+
+const RULE = '\u2500'.repeat(26);
+const HEAVY = '\u2501'.repeat(26);
+
+/** Open-ended card top. Closed rules read as boxes; open ones always align. */
+const cardTop = () => `\u256d${RULE}`;
+const cardFoot = () => `\u2570${RULE}`;
+const blockTop = (title) => `\u250f\u2501 ${title}`;
+const blockFoot = () => `\u2517${HEAVY}`;
+const bar = (line = '') => (line ? `\u2503 ${line}` : '\u2503');
+
+const brand = () => config.brand || 'Ntandomods';
+const botName = () => config.botName || 'Ladybug Mini';
+const prefix = () => config.prefix || '.';
+const owner = () => {
+  const o = config.ownerName;
+  return (Array.isArray(o) ? o[0] : o) || 'Bot Owner';
+};
+
+/** 3h 12m / 4m 08s — short and human. */
+function uptime() {
+  const s = Math.floor(process.uptime());
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h) return `${h}h ${String(m).padStart(2, '0')}m`;
+  if (m) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${s}s`;
 }
 
-const PER_PAGE = 8;
+/** One clean line per command description. */
+function shortDesc(value, max = 62) {
+  let d = String(value || '').replace(/\s+/g, ' ').trim();
+  if (!d) return '';
+  d = d.replace(/\s*\([^)]*\)\s*$/, '').trim(); // drop a trailing aside
+  d = d.split(/\s+[\u2014\u2013]\s+|\s+-\s+/)[0].trim(); // drop the "— detail" tail
+  d = d.replace(/[.;,]+$/, '');
+  if (d.length > max) {
+    const cut = d.slice(0, max);
+    const space = cut.lastIndexOf(' ');
+    d = `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}\u2026`;
+  }
+  return d;
+}
 
-// Display order + emoji per category. Unknown categories are appended alphabetically.
+/* -------------------------------------------------------------- categories */
+
+// Display order is deliberate: the things a new user needs first, the
+// privileged sections last.
 const CATEGORY_META = {
-  general: { emoji: '🧭', title: 'General', order: 1 },
-  ai: { emoji: '🤖', title: 'AI', order: 2 },
-  media: { emoji: '🎞️', title: 'Media', order: 3 },
-  fun: { emoji: '🎭', title: 'Fun', order: 4 },
-  games: { emoji: '🎮', title: 'Games', order: 5 },
-  economy: { emoji: '💰', title: 'Economy', order: 6 },
-  info: { emoji: '🔎', title: 'Info & Jobs', order: 7 },
-  utility: { emoji: '🔧', title: 'Utility', order: 8 },
-  anime: { emoji: '👾', title: 'Anime', order: 9 },
-  textmaker: { emoji: '🖋️', title: 'Textmaker', order: 10 },
-  ladybug: { emoji: '🐞', title: 'Ladybug', order: 11 },
-  premium: { emoji: '⭐', title: 'Premium', order: 12 },
-  prank: { emoji: '🃏', title: 'Prank', order: 13 },
-  crush: { emoji: '💘', title: 'Crush', order: 14 },
-  group: { emoji: '🔵', title: 'Group', order: 15 },
-  admin: { emoji: '🛡️', title: 'Admin', order: 16 },
-  owner: { emoji: '👑', title: 'Owner', order: 17 },
-  download: { emoji: '⬇️', title: 'Downloaders', order: 18 },
-  other: { emoji: '📁', title: 'Other', order: 99 },
+  general: { emoji: '\ud83e\udded', title: 'General', order: 1 },
+  admin: { emoji: '\ud83d\udee1\ufe0f', title: 'Group Admin', order: 2 },
+  games: { emoji: '\ud83c\udfae', title: 'Games', order: 3 },
+  fun: { emoji: '\ud83c\udfad', title: 'Fun', order: 4 },
+  festive: { emoji: '\ud83c\udf84', title: 'Festive', order: 5 },
+  prank: { emoji: '\ud83c\udccf', title: 'Prank', order: 6 },
+  ladybug: { emoji: '\ud83d\udc1e', title: 'Ladybug', order: 7 },
+  premium: { emoji: '\u2b50', title: 'Premium', order: 8 },
+  media: { emoji: '\ud83c\udfac', title: 'Media', order: 9 },
+  utility: { emoji: '\ud83d\udd27', title: 'Utility', order: 10 },
+  economy: { emoji: '\ud83d\udcb0', title: 'Economy', order: 11 },
+  ai: { emoji: '\ud83e\udd16', title: 'AI', order: 12 },
+  info: { emoji: '\ud83d\udd0e', title: 'Info & Jobs', order: 13 },
+  download: { emoji: '\u2b07\ufe0f', title: 'Downloaders', order: 14 },
+  anime: { emoji: '\ud83d\udc7e', title: 'Anime', order: 15 },
+  textmaker: { emoji: '\ud83d\udd8b\ufe0f', title: 'Textmaker', order: 16 },
+  crush: { emoji: '\ud83d\udc98', title: 'Crush', order: 17 },
+  group: { emoji: '\ud83d\udd35', title: 'Group', order: 18 },
+  owner: { emoji: '\ud83d\udc51', title: 'Owner', order: 19 },
+  other: { emoji: '\ud83d\udcc1', title: 'Other', order: 99 },
 };
+
+const meta = (key) => CATEGORY_META[key] || { emoji: '\ud83d\udcc1', title: key, order: 50 };
 
 const GAME_NAMES = ['bomb', 'bet', 'horse', 'slots', 'coinflip', 'rps', 'tictactoe', 'fish', 'hunt', 'chop', 'forage', 'rpg'];
 const FUN_HIDE = new Set(GAME_NAMES);
 
-const meta = (key) => CATEGORY_META[key] || { emoji: '📁', title: key, order: 50 };
-
-const label = (key) => `${meta(key).emoji} ${meta(key).title}`;
-
-/** Group commands by category (main names only, aliases skipped) and sort them. */
+/** Group commands by category (main names only, aliases skipped) and sort. */
 function collect() {
   const commands = loadCommands();
   const categories = {};
@@ -82,7 +126,7 @@ function chunk(list, size) {
   return out;
 }
 
-/** Move the game/betting commands out of `fun` and into `games` for display. */
+/** Games live in `fun` in the source tree; present them as their own section. */
 function commandsFor(key, categories) {
   if (key === 'games') {
     const fromGames = (categories.games || []).map((c) => c.name);
@@ -95,150 +139,213 @@ function commandsFor(key, categories) {
   return categories[key] || [];
 }
 
-function fullText(extra, commands, categories, ordered) {
-  const ownerNames = Array.isArray(config.ownerName) ? config.ownerName : [config.ownerName];
-  const displayOwner = ownerNames[0] || config.ownerName || 'Bot Owner';
+const totalCommands = (categories) => Object.values(categories).reduce((n, list) => n + list.length, 0);
 
-  let text = `╭───「 🐞 *${config.botName}* 」───╮\n\n`;
-  text += `│ 👋 Hello!\n`;
-  text += `│ ⚡ *Prefix:* ${config.prefix}\n`;
-  text += `│ 📦 *Commands:* ${commands.size}\n`;
-  text += `│ 👑 *Owner:* ${displayOwner}\n`;
-  text += `│ 🏷️ *Brand:* ${config.brand || 'Ntandomods'}\n`;
-  text += `│ ⏱️ *Awake:* ${Math.floor(process.uptime() / 60)}m\n\n`;
+/* ------------------------------------------------------------------- cards */
+
+/** The masthead every view shares. */
+function masthead() {
+  return [
+    cardTop(),
+    `\u2502 \ud83d\udc1e *${String(botName()).toUpperCase()}*`,
+    `\u2502 _beta channel \u00b7 ${BOT_VERSION}_`,
+    cardFoot(),
+  ].join('\n');
+}
+
+/** The stat row: prefix, command count, uptime, owner. */
+function stats(total) {
+  return [
+    `\u26a1 *Prefix* \`${prefix()}\`   \ud83d\udce6 *Commands* \`${total}\``,
+    `\u23f1\ufe0f *Uptime* \`${uptime()}\`   \ud83d\udc51 *Owner* \`${owner()}\``,
+  ].join('\n');
+}
+
+const signature = () => `> \ud83d\udc1e *${botName()}* \u00b7 ${brand()}`;
+
+// A short, honest "start here" row. Only commands that actually exist are
+// shown, so the line never advertises something the bot cannot do.
+const POPULAR = ['menu', 'ping', 'sticker', 'ai', 'play', 'song', 'daily', 'tagall', 'antilink', 'welcome', 'help'];
+
+function popularLine(commands) {
+  const picked = [];
+  for (const name of POPULAR) {
+    if (commands.has(name) && picked.length < 4) picked.push(`${prefix()}${name}`);
+  }
+  if (picked.length < 2) return '';
+  return `\u2726 *Start here*  ${picked.map((p) => `\`${p}\``).join('  ')}`;
+}
+
+/** Home card — every section, numbered, on one page when it fits. */
+function homeText(commands, categories, ordered, page = 0) {
+  const pages = chunk(ordered, PER_PAGE);
+  const safePage = Math.max(0, Math.min(page, pages.length - 1));
+  const keys = pages[safePage] || [];
+  const total = totalCommands(categories);
+
+  const lines = [masthead(), '', stats(total), ''];
+
+  lines.push(blockTop('\u2756 *SECTIONS*'));
+  lines.push(bar());
+  keys.forEach((key, i) => {
+    const m = meta(key);
+    const count = commandsFor(key, categories).length;
+    const num = String(safePage * PER_PAGE + i + 1).padStart(2, '0');
+    lines.push(bar(`*${num}*  ${m.emoji}  ${m.title}  \u00b7 ${count}`));
+  });
+  if (safePage + 1 < pages.length) {
+    lines.push(bar(`*${String(keys.length + 1).padStart(2, '0')}*  \u27a1\ufe0f  More sections`));
+  }
+  lines.push(blockFoot());
+  lines.push('');
+
+  const start = popularLine(commands);
+  if (start) {
+    lines.push(start);
+    lines.push('');
+  }
+
+  lines.push(`\ud83d\udca1 _Reply to this message with a number_`);
+  lines.push(`_or type_ \`${prefix()}menu <section>\``);
+  lines.push('');
+  lines.push(`\`${prefix()}menu all\` \u00b7 \`${prefix()}menu beta\` \u00b7 \`${prefix()}menu search <term>\``);
+  lines.push('');
+  lines.push(signature());
+
+  return lines.join('\n');
+}
+
+/** One section, every command, description on the same line. */
+function categoryText(key, categories) {  const list = commandsFor(key, categories);
+  const m = meta(key);
+
+  const lines = [
+    cardTop(),
+    `\u2502 ${m.emoji} *${String(m.title).toUpperCase()}*`,
+    `\u2502 _${list.length} command${list.length === 1 ? '' : 's'} \u00b7 prefix \`${prefix()}\`_`,
+    cardFoot(),
+    '',
+    blockTop('\u2756 *COMMANDS*'),
+    bar(),
+  ];
+
+  for (const c of list) {
+    const d = shortDesc(c.description || c.desc);
+    lines.push(bar(`\u26a1 *${prefix()}${c.name}*${d ? `\n\u2503    _${d}_` : ''}`));
+  }
+
+  lines.push(blockFoot());
+  lines.push('');
+  lines.push(`\ud83d\udca1 \`${prefix()}menu\` \u2014 all sections   \u00b7   \`${prefix()}menu all\` \u2014 full index`);
+  lines.push(signature());
+
+  return lines.join('\n');
+}
+
+/** The full index: every section, every command name, no descriptions. */
+function fullText(categories, ordered, total) {
+  const lines = [masthead(), '', stats(total), ''];
 
   for (const key of ordered) {
     const list = commandsFor(key, categories);
     if (!list.length) continue;
-    text += `┏━ ${label(key)} (${list.length})\n`;
-    text += `┃ ${list.map((c) => `${config.prefix}${c.name}`).join(' ')}\n`;
-    text += `┗━━━━━━━━━━━━━━\n\n`;
+    const m = meta(key);
+    lines.push(blockTop(`${m.emoji} *${String(m.title).toUpperCase()}* \u00b7 ${list.length}`));
+    lines.push(bar(list.map((c) => `${prefix()}${c.name}`).join('  ')));
+    lines.push(blockFoot());
+    lines.push('');
   }
 
-  text += `╰━━━━━━━━━━━━━━━━━\n\n`;
-  text += `💡 Type ${config.prefix}menu <category> to open one section\n`;
-  text += `> 🐞 *${config.botName}* v2.0.0 • ${config.brand || 'Ntandomods'}`;
-  return text;
-}
+  lines.push(`\ud83d\udca1 \`${prefix()}menu <section>\` for descriptions`);
+  lines.push(signature());
 
-// Turn a long command description into one clean line for the card.
-function shortDesc(value, max = 62) {
-  let d = String(value || '').replace(/\s+/g, ' ').trim();
-  if (!d) return '';
-  d = d.split(/\s+[—–]\s+|\s+-\s+/)[0].trim(); // drop the "— extra detail" tail
-  d = d.replace(/[.;,]+$/, '');
-  if (d.length > max) d = `${d.slice(0, max - 1).trimEnd()}…`;
-  return d;
-}
-
-const CARD_WIDTH = '━━━━━━━━━━━━━━━';
-
-function brandFooter() {
-  return `> 🐞 *${config.botName}* • ${config.brand || 'Ntandomods'}`;
-}
-
-function categoryText(key, categories) {
-  const list = commandsFor(key, categories);
-  const m = meta(key);
-  const total = list.length;
-  const lines = [];
-
-  lines.push(`╭───「 ${m.emoji} *${String(m.title).toUpperCase()}* 」───╮`);
-  lines.push(`│ 🐞 *${config.botName}*`);
-  lines.push(`│ 📦 *${total}* command${total === 1 ? '' : 's'}   •   ⚡ *${config.prefix}*`);
-  lines.push(`╰${CARD_WIDTH}╯`);
-  lines.push('');
-  lines.push(`┏━ ${m.emoji} *${String(m.title).toUpperCase()} COMMANDS*`);
-  lines.push(`┣${CARD_WIDTH}`);
-
-  for (const c of list) {
-    const d = shortDesc(c.description || c.desc);
-    lines.push(`┃ ⚡ *${config.prefix}${c.name}*${d ? ` — ${d}` : ''}`);
-  }
-
-  lines.push(`┗${CARD_WIDTH}`);
-  lines.push('');
-  lines.push(`💡 *${config.prefix}menu* — main menu   •   *${config.prefix}menu all* — everything`);
-  lines.push(brandFooter());
   return lines.join('\n');
 }
 
-function rowsFor(ordered, categories, page) {
-  const pages = chunk(ordered, PER_PAGE);
-  const rows = (pages[page] || []).map((key) => {
-    const count = commandsFor(key, categories).length;
-    return {
-      title: label(key).slice(0, 24),
-      description: `${count} command${count === 1 ? '' : 's'}`,
-      id: `menu_cat_${key}`,
-    };
-  });
-  if (page + 1 < pages.length) {
-    rows.push({
-      title: 'More categories ➡️'.slice(0, 24),
-      description: `Next page (${page + 2}/${pages.length})`,
-      id: `menu_page_${page + 1}`,
-    });
-  }
-  return { rows, pages };
-}
+/** Search by command name, alias or description. */
+function searchText(term, commands) {
+  const q = String(term || '').toLowerCase().trim();
+  const hits = [];
+  const seen = new Set();
 
-function homeText(categories, ordered, interactive = true) {
-  const total = Object.values(categories).reduce((n, list) => n + list.length, 0);
-  return [
-    `🐞 *${config.botName}*`,
-    `⚡ Prefix: *${config.prefix}*  •  📦 ${total} commands`,
+  for (const [name, cmd] of commands) {
+    if (seen.has(cmd)) continue;
+    const hay = [name, cmd.name, ...(cmd.aliases || []), cmd.description || cmd.desc || '']
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    if (!hay.includes(q)) continue;
+    seen.add(cmd);
+    hits.push(cmd);
+  }
+
+  hits.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+  const lines = [
+    cardTop(),
+    `\u2502 \ud83d\udd0e *SEARCH*`,
+    `\u2502 _\u201c${term}\u201d \u00b7 ${hits.length} match${hits.length === 1 ? '' : 'es'}_`,
+    cardFoot(),
     '',
-    interactive
-      ? 'Tap *Browse Categories* to open a section, or use the buttons below.'
-      : `Type *${config.prefix}menu <category>* to open a section.`,
-    `Owner: ${Array.isArray(config.ownerName) ? config.ownerName[0] : config.ownerName || 'Bot Owner'}  •  ${config.brand || 'Ntandomods'}`,
-  ].join('\n');
-}
+  ];
 
-function footer() {
-  return `${config.botName} • ${config.brand || 'Ntandomods'}`;
-}
-
-// chatId -> { ordered, page, at }. Lets users reply with a number when their client
-// does not render native-flow buttons (common on linked/personal WhatsApp accounts).
-const menuState = new Map();
-const MENU_STATE_TTL = 10 * 60 * 1000;
-
-function legendFor(categories, ordered, page = 0) {
-  const pages = chunk(ordered, PER_PAGE);
-  const keys = (pages[page] || []).slice();
-  const total = Object.values(categories).reduce((n, list) => n + list.length, 0);
-  const lines = [];
-
-  lines.push(`╭───「 🐞 *${String(config.botName).toUpperCase()}* 」───╮`);
-  lines.push(`│ ⚡ *Prefix:* ${config.prefix}`);
-  lines.push(`│ 📦 *Commands:* ${total}`);
-  lines.push(`│ 🏷️ *Brand:* ${config.brand || 'Ntandomods'}`);
-  lines.push(`╰${CARD_WIDTH}╯`);
-  lines.push('');
-  lines.push(page === 0 ? '📂 *SECTIONS*' : `📂 *SECTIONS*  •  page ${page + 1}/${pages.length}`);
-  lines.push(`┏${CARD_WIDTH}`);
-
-  keys.forEach((k, i) => {
-    const count = commandsFor(k, categories).length;
-    const num = String(i + 1).padStart(2, ' ');
-    lines.push(`┃ ${num}. ${label(k)}  ·  ${count}`);
-  });
-  if (page + 1 < pages.length) {
-    lines.push(`┃ ${String(keys.length + 1).padStart(2, ' ')}. ➡️ More categories`);
+  if (!hits.length) {
+    lines.push(`No command matches *${term}*.`);
+    lines.push('');
+    lines.push(`Try \`${prefix()}menu\` to browse the sections.`);
+    lines.push('');
+    lines.push(signature());
+    return lines.join('\n');
   }
 
-  lines.push(`┗${CARD_WIDTH}`);
+  lines.push(blockTop('\u2756 *RESULTS*'));
+  lines.push(bar());
+  for (const c of hits.slice(0, 40)) {
+    const d = shortDesc(c.description || c.desc);
+    lines.push(bar(`\u26a1 *${prefix()}${c.name}*${d ? ` \u2014 ${d}` : ''}`));
+  }
+  if (hits.length > 40) lines.push(bar(`_+${hits.length - 40} more\u2026 narrow your search_`));
+  lines.push(blockFoot());
   lines.push('');
-  lines.push(`💡 *Reply a number* to open a section`);
-  lines.push(brandFooter());
+  lines.push(signature());
+
   return lines.join('\n');
 }
 
+/** The beta identity card. */
+function betaText(total) {
+  const lines = [
+    cardTop(),
+    `\u2502 \ud83d\udc1e *LADYBUG MINI*`,
+    `\u2502 _${BOT_VERSION} \u00b7 beta channel_`,
+    cardFoot(),
+    '',
+    `\u26a1 *Prefix* \`${prefix()}\`   \ud83d\udce6 *Commands* \`${total}\``,
+    `\ud83e\udde9 *Build* \`beta\`   \ud83c\udfa8 *Theme* \`amber \u00b7 violet\``,
+    '',
+    blockTop('\u2756 *WHAT BETA MEANS*'),
+    bar(),
+    bar('Everything is live. Some things'),
+    bar('may still change under you.'),
+    bar(''),
+    bar('\ud83e\udde0  AI \u2014 ask, imagine, gpt'),
+    bar('\ud83c\udfb5  Music \u2014 play, song, lyrics'),
+    bar('\ud83d\udce5  Downloads \u2014 yt, tiktok, ig'),
+    bar('\ud83d\udcd6  Bible \u2014 verse, daily, search'),
+    bar('\ud83d\udcb0  Economy \u2014 daily, work, gift'),
+    bar('\ud83c\udfae  Games \u2014 bomb, slots, hunt'),
+    bar('\ud83d\udee1\ufe0f  Group \u2014 antilink, welcome'),
+    bar('\ud83d\udc1e  AutoBio \u2014 rotating about line'),
+    blockFoot(),
+    '',
+    `\ud83d\udca1 \`${prefix()}menu\` \u2014 back to sections`,
+    signature(),
+  ];
 
-// No default header URL: the banner is sent as a normal image message in sendHome (reliable on every client).
-const DEFAULT_MENU_IMAGE_URL = '';
+  return lines.join('\n');
+}
+
+/* --------------------------------------------------------------- delivery */
 
 function localMenuImage() {
   try {
@@ -262,210 +369,90 @@ function localBetaLogo() {
   }
 }
 
-// `.menu beta` - the beta identity card. Uses the beta emblem when present and
-// always falls back to the plain text card so the view never breaks.
-function betaText() {
-  const loaded = loadCommands();
-  let total = 0;
-  try {
-    const seen = new Set();
-    for (const [, cmd] of loaded) seen.add(cmd);
-    total = seen.size;
-  } catch (_) {
-    total = typeof loaded?.size === 'number' ? loaded.size : (loaded?.length || 0);
-  }
-  const L = [];
-  L.push('\u256d\u2500\u2500\u2500\u300c \ud83d\udc1e *LADYBUG MINI* \u300d\u2500\u2500\u2500\u256e');
-  L.push('\u2502');
-  L.push('\u2502  \u26a1 *BETA BUILD* \u2014 early access');
-  L.push('\u2502  Every command now speaks the');
-  L.push('\u2502  new beta visual language.');
-  L.push('\u2502');
-  L.push('\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524');
-  L.push('\u2502  \ud83e\udde9 *Commands:* ' + total + ' loaded');
-  L.push('\u2502  \ud83d\udd27 *Prefix:* ' + config.prefix);
-  L.push('\u2502  \ud83d\udce1 *Uptime:* online 24/7');
-  L.push('\u2502  \ud83c\udfa8 *Theme:* amber \u2022 charcoal \u2022 bug');
-  L.push('\u251c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524');
-  L.push('\u2502  \ud83e\udde0 *AI* \u2014 ask, imagine, gpt');
-  L.push('\u2502  \ud83c\udfb5 *Music* \u2014 play, song, lyrics');
-  L.push('\u2502  \ud83d\udce5 *Downloads* \u2014 yt, tiktok, ig, fb');
-  L.push('\u2502  \ud83d\udcd6 *Bible* \u2014 verse, daily, search');
-  L.push('\u2502  \ud83d\udcb0 *Economy* \u2014 daily, work, gift');
-  L.push('\u2502  \ud83c\udfae *Games* \u2014 bomb, slots, rps, hunt');
-  L.push('\u2502  \ud83d\udee1\ufe0f *Group* \u2014 antilink, welcome, promote');
-  L.push('\u2502  \ud83d\udc1e *AutoBio* \u2014 rotating about line');
-  L.push('\u2570\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u256f');
-  L.push('> \ud83d\udc1e *' + (config.botName || 'Ladybug Mini') + '* \u2022 Ntandomods');
-  return L.join('\n');
-}
+/**
+ * Send one card. Uses the banner image as the caption carrier when the card
+ * fits a caption; otherwise sends the banner alone and the card as text, so a
+ * long section is never silently truncated by WhatsApp.
+ */
+async function sendCard(sock, msg, extra, text, { image } = {}) {
+  const pic = image === undefined ? localMenuImage() : image;
+  const CAPTION_LIMIT = 950;
 
-async function sendBeta(sock, msg, extra) {
-  const text = betaText();
-  const logo = localBetaLogo();
-  if (logo) {
+  if (pic && text.length <= CAPTION_LIMIT) {
     try {
-      return await sock.sendMessage(extra.from, { image: logo, caption: text }, { quoted: msg });
+      const sent = await sock.sendMessage(extra.from, { image: pic, caption: text }, { quoted: msg });
+      return sent;
     } catch (e) {
-      console.error('[menu] beta logo failed, falling back to text:', e.message);
+      console.error('[menu] image caption failed, sending text:', e.message);
+    }
+  } else if (pic) {
+    try {
+      await sock.sendMessage(extra.from, { image: pic }, { quoted: msg });
+    } catch (e) {
+      console.error('[menu] banner failed:', e.message);
     }
   }
+
   return sock.sendMessage(extra.from, { text }, { quoted: msg });
 }
 
-async function sendInteractable(sock, msg, extra, { text, buttons, fallback }) {
-  const isGroup = String(extra.from || '').endsWith('@g.us');
-  // NOTE: never pass a raw image Buffer here. gifted-btns' header resolver expects a
-  // URL/object and logs "resolveImageHeader failed" (dropping the header) otherwise.
-  // Buttons first; a bare image is not worth risking the whole message.
-  const imageUrl = process.env.MENU_IMAGE_URL || DEFAULT_MENU_IMAGE_URL;
-  const base = { text, footer: footer(), aimode: !isGroup };
-  if (imageUrl) base.image = { url: imageUrl };
+/* ------------------------------------------------------------ navigation */
 
-  if (sendInteractiveMessage) {
-    try {
-      const sent = await sendInteractiveMessage(
-        sock,
-        extra.from,
-        { ...base, interactiveButtons: buttons },
-        { quoted: msg }
-      );
-      console.log('[menu] interactive sent:', sent?.key?.id || '(no key)', '| status:', sent?.status ?? '(none)');
-      return true;
-    } catch (e) {
-      console.error('[menu] interactive send failed:', e.message);
-    }
+// chatId -> { mode, ordered, page, key, msgId, at }
+const menuState = new Map();
+
+function remember(chatId, state) {
+  menuState.set(String(chatId), { ...state, at: Date.now() });
+  // keep the map from growing without bound in long-lived processes
+  if (menuState.size > 500) {
+    const cutoff = Date.now() - STATE_TTL;
+    for (const [k, v] of menuState) if (v.at < cutoff) menuState.delete(k);
   }
-
-  if (sendButtons) {
-    try {
-      const simple = buttons
-        .filter((b) => b.name === 'quick_reply')
-        .map((b) => {
-          const p = JSON.parse(b.buttonParamsJson);
-          return { id: p.id, text: p.display_text };
-        });
-      if (simple.length) {
-        await sendButtons(sock, extra.from, { title: '', text, footer: footer(), aimode: !isGroup, buttons: simple }, { quoted: msg });
-        return true;
-      }
-    } catch (e) {
-      console.error('[menu] button send failed:', e.message);
-    }
-  }
-
-  await sock.sendMessage(extra.from, { text: fallback || text }, { quoted: msg });
-  return false;
 }
 
-async function sendHome(sock, msg, extra, categories, ordered, page = 0) {
+/** Was this message a reply to the card we sent? */
+function isReplyToCard(content, msgId) {
+  if (!msgId) return false;
+  const ctx = content?.extendedTextMessage?.contextInfo
+    || content?.imageMessage?.contextInfo
+    || content?.videoMessage?.contextInfo
+    || content?.documentMessage?.contextInfo
+    || content?.conversation?.contextInfo;
+  const stanza = ctx?.stanzaId || ctx?.quotedMessage?.key?.id;
+  return String(stanza || '') === String(msgId);
+}
+
+async function sendHome(sock, msg, extra, commands, categories, ordered, page = 0) {
   const pages = chunk(ordered, PER_PAGE);
   const safePage = Math.max(0, Math.min(page, pages.length - 1));
-  const { rows } = rowsFor(ordered, categories, safePage);
-  const first = ordered.find((k) => k !== 'general') || ordered[0];
+  const text = homeText(commands, categories, ordered, safePage);
 
-  const buttons = [
-    {
-      name: 'quick_reply',
-      buttonParamsJson: JSON.stringify({ display_text: '📋 All Commands', id: 'menu_all' }),
-    },
-    ...(first
-      ? [{
-          name: 'quick_reply',
-          buttonParamsJson: JSON.stringify({
-            display_text: '🎵 Cardigan',
-            id: 'menu_cardigan',
-          }),
-        }]
-      : []),
-    {
-      name: 'single_select',
-      buttonParamsJson: JSON.stringify({
-        title: safePage === 0 ? 'Browse Categories' : `Categories (${safePage + 1}/${pages.length})`,
-        sections: [{ title: safePage === 0 ? 'Pick a section' : `Page ${safePage + 1}`, rows }],
-      }),
-    },
-  ];
+  const sent = await sendCard(sock, msg, extra, text);
+  const msgId = sent?.key?.id || msg?.key?.id || null;
 
-  const fallback = [
-    homeText(categories, ordered, false),
-    '',
-    ordered.map((k) => `• ${config.prefix}menu ${k}`).join('\n'),
-    '',
-    `Type ${config.prefix}menu all for the full list.`,
-  ].join('\n');
-
-  // Always deliver a plain-text menu first: it renders on every WhatsApp client
-  // and numbers can be replied to even when native buttons are ignored.
-  menuState.set(String(extra.from), { ordered, page: safePage, at: Date.now() });
-  // One message: banner image with the numbered menu as its caption.
-  const banner = localMenuImage();
-  if (banner) {
-    try {
-      await sock.sendMessage(
-        extra.from,
-        { image: banner, caption: legendFor(categories, ordered, safePage) },
-        { quoted: msg }
-      );
-      return true;
-    } catch (e) {
-      console.error('[menu] image menu failed, falling back to text + buttons:', e.message);
-    }
-  } else {
-    console.error('[menu] banner image not found at utils/bot_image.jpg');
-  }
-  try {
-    await sock.sendMessage(extra.from, { text: legendFor(categories, ordered, safePage) }, { quoted: msg });
-  } catch (e) {
-    console.error('[menu] legend send failed:', e.message);
-  }
-
-  return sendInteractable(sock, msg, extra, {
-    text: homeText(categories, ordered),
-    buttons,
-    fallback,
-  });
+  remember(extra.from, { mode: 'home', ordered, page: safePage, msgId });
+  return sent;
 }
 
-const CATEGORY_IMAGES = {
-  media: 'menu-music.jpg',
-  games: 'menu-gamer.jpg',
-  fun: 'menu-gamer.jpg',
-  general: 'menu-flying.jpg',
-};
-
-async function sendCategory(sock, msg, extra, key, categories) {
-  // Text is the guaranteed path; a themed image is added as the caption carrier when it exists.
+async function sendCategory(sock, msg, extra, key, categories, ordered) {
   const text = categoryText(key, categories);
-  const file = CATEGORY_IMAGES[String(key).toLowerCase()];
-  if (file) {
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const f = path.join(__dirname, '../../assets', file);
-      if (fs.existsSync(f)) {
-        if (text.length < 1000) {
-          return await sock.sendMessage(extra.from, { image: fs.readFileSync(f), caption: text }, { quoted: msg });
-        }
-        // Too long for a caption: banner first, full list right after.
-        await sock.sendMessage(extra.from, { image: fs.readFileSync(f) }, { quoted: msg });
-      }
-    } catch (e) {
-      console.error('[menu] category image failed:', e.message);
-    }
-  }
-  return sock.sendMessage(extra.from, { text }, { quoted: msg });
+  const sent = await sendCard(sock, msg, extra, text);
+  const msgId = sent?.key?.id || msg?.key?.id || null;
+
+  remember(extra.from, { mode: 'category', key, ordered, page: 0, msgId });
+  return sent;
 }
 
 /**
- * Reply-with-a-number navigation. Returns true when the message was a menu selection.
- * Only active for 10 minutes after a menu was opened in that chat.
+ * Reply-with-a-number navigation.
+ * Returns true when the message was consumed as a menu selection.
  */
 async function handleMenuNumber(sock, msg, text, extra) {
   const chatId = String(extra.from || msg.key?.remoteJid || '');
   const st = menuState.get(chatId);
   if (!st) return false;
-  if (Date.now() - st.at > MENU_STATE_TTL) {
+
+  if (Date.now() - st.at > STATE_TTL) {
     menuState.delete(chatId);
     return false;
   }
@@ -473,70 +460,105 @@ async function handleMenuNumber(sock, msg, text, extra) {
   const raw = String(text || '').trim();
   if (!/^\d{1,2}$/.test(raw)) return false;
 
+  // In a group only an actual reply to the card counts, so a stray "2" in
+  // conversation is never mistaken for a menu choice.
+  const isGroup = String(extra.from || '').endsWith('@g.us');
+  if (isGroup && !isReplyToCard(extra.content, st.msgId)) return false;
+
   const n = parseInt(raw, 10);
-  const pages = chunk(st.ordered, PER_PAGE);
-  const pageKeys = pages[st.page] || [];
+  const { commands, categories, ordered } = collect();
+
+  // From inside a section, 0 goes home.
+  if (st.mode === 'category') {
+    if (n === 0) {
+      menuState.delete(chatId);
+      await sendHome(sock, msg, extra, commands, categories, ordered, 0);
+      return true;
+    }
+    return false;
+  }
+
+  const pages = chunk(st.ordered || ordered, PER_PAGE);
+  const pageKeys = pages[st.page || 0] || [];
   const moreIndex = pageKeys.length + 1;
 
   if (n >= 1 && n <= pageKeys.length) {
     menuState.delete(chatId);
-    const { categories } = collect();
-    await sendCategory(sock, msg, extra, pageKeys[n - 1], categories);
+    await sendCategory(sock, msg, extra, pageKeys[n - 1], categories, ordered);
     return true;
   }
-  if (st.page + 1 < pages.length && n === moreIndex) {
-    const { categories } = collect();
-    await sendHome(sock, msg, extra, categories, st.ordered, st.page + 1);
+
+  if (n === moreIndex && (st.page || 0) + 1 < pages.length) {
+    await sendHome(sock, msg, extra, commands, categories, ordered, (st.page || 0) + 1);
     return true;
   }
-  // A number outside the menu: leave it for normal processing.
+
   return false;
 }
+
+/* --------------------------------------------------------------- command */
 
 module.exports = {
   name: 'menu',
   aliases: ['help', 'commands'],
   category: 'general',
-  description: 'Show all commands with buttons',
-  usage: '.menu [all|category|beta]',
+  description: 'Browse every command \u2014 sections, search, full index',
+  usage: '.menu [section|all|beta|search <term>]',
 
   handleMenuNumber,
 
   async execute(sock, msg, args, extra) {
     try {
-      const { commands, categories, ordered } = collect();
+      const { commands, categories, ordered: allOrdered } = collect();
+      const total = totalCommands(categories);
       const sub = String(args[0] || '').toLowerCase().trim();
 
-      // `.menu page 2` is what the "More categories" row sends.
+      // Owner-only sections are not advertised to everyone.
+      const ordered = extra.isOwner ? allOrdered : allOrdered.filter((k) => k !== 'owner');
+
+      // .menu page 2 — paged home
       if (sub === 'page') {
         const page = parseInt(args[1], 10) || 0;
-        return await sendHome(sock, msg, extra, categories, ordered, page);
+        return await sendHome(sock, msg, extra, commands, categories, ordered, page);
       }
 
-      if (sub === 'home' || sub === 'menu' || !sub) {
-        return await sendHome(sock, msg, extra, categories, ordered, 0);
+      // .menu / .menu home
+      if (!sub || sub === 'home' || sub === 'menu') {
+        return await sendHome(sock, msg, extra, commands, categories, ordered, 0);
       }
 
-      if (sub === 'all' || sub === 'full') {
-        return await sock.sendMessage(extra.from, {
-          text: fullText(extra, commands, categories, ordered),
-        }, { quoted: msg });
+      // .menu all
+      if (sub === 'all' || sub === 'full' || sub === 'list') {
+        return await sendCard(sock, msg, extra, fullText(categories, ordered, total));
       }
 
-      // `.menu beta` - beta identity card with the beta emblem.
+      // .menu beta
       if (sub === 'beta' || sub === 'logo' || sub === 'about') {
-        return await sendBeta(sock, msg, extra);
+        return await sendCard(sock, msg, extra, betaText(total), { image: localBetaLogo() });
       }
 
+      // .menu search <term>
+      if (sub === 'search' || sub === 'find') {
+        const term = args.slice(1).join(' ').trim();
+        if (!term) {
+          return await extra.reply(`\ud83d\udd0e Give me something to look for \u2014 \`${prefix()}menu search sticker\``);
+        }
+        return await sendCard(sock, msg, extra, searchText(term, commands));
+      }
+
+      // .menu <section>
+      if (sub === 'owner' && !extra.isOwner) {
+        return await extra.reply('\ud83d\udd12 That section is for the bot owner only.');
+      }
       if (categories[sub] || sub === 'games') {
-        return await sendCategory(sock, msg, extra, sub, categories);
+        return await sendCategory(sock, msg, extra, sub, categories, ordered);
       }
 
       return await extra.reply(
-        `❌ Unknown category: *${sub}*\n\nTry ${config.prefix}menu to open the menu.`
+        `\u274c Unknown section: *${sub}*\n\nTry \`${prefix()}menu\` to see every section.`
       );
     } catch (error) {
-      await extra.reply(`❌ Error: ${error.message}`);
+      await extra.reply(`\u274c Error: ${error.message}`);
     }
   },
 };

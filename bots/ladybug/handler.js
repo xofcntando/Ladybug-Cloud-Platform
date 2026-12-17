@@ -1023,6 +1023,27 @@ const handleMessage = async (sock, msg) => {
       }
     }
 
+    // Menu navigation — reply to the menu card with a section number.
+    // Runs before the prefix check because the reply is a bare number.
+    if (!body.startsWith(config.prefix)) {
+      const menuCmd = commands.get('menu');
+      if (menuCmd && typeof menuCmd.handleMenuNumber === 'function') {
+        try {
+          const handled = await menuCmd.handleMenuNumber(sock, msg, body, {
+            from,
+            sender,
+            isGroup,
+            groupMetadata,
+            content,
+            reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+          });
+          if (handled) return;
+        } catch (error) {
+          console.error('[menu] number navigation failed:', error.message);
+        }
+      }
+    }
+
     // Check if message starts with prefix
     if (!body.startsWith(config.prefix)) return;
     
@@ -1106,6 +1127,7 @@ const handleMessage = async (sock, msg) => {
       isAdmin: await isAdmin(sock, sender, from, groupMetadata),
       isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
       isMod: isMod(sender),
+      content,
       reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
       react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
     });
