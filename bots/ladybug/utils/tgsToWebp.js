@@ -10,7 +10,13 @@
 
 const fs = require('fs');
 const pako = require('pako');
-const { JSDOM } = require('jsdom');
+let __JSDOM = null;
+function getJSDOM() {
+  if (__JSDOM) return __JSDOM;
+  try { __JSDOM = require('jsdom').JSDOM; }
+  catch (e) { throw new Error('The .tgs sticker converter needs the "jsdom" package - run: npm install jsdom (in the bot folder), then restart the bot.'); }
+  return __JSDOM;
+}
 let Canvas;
 try { ({ Canvas } = require('canvas')); }
 catch (_) { ({ Canvas } = require('@napi-rs/canvas')); }
@@ -38,7 +44,7 @@ function getLottie() {
   if (cachedLottie) return cachedLottie;
 
   const lottiePath = require.resolve('lottie-web/build/player/lottie.js');
-  const { window } = new JSDOM('', { pretendToBeVisual: true });
+  const { window } = new (getJSDOM())('', { pretendToBeVisual: true });
   const { document } = window;
   const createElement = document.createElement.bind(document);
   document.createElement = (localName) =>
