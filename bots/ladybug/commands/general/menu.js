@@ -369,6 +369,72 @@ function localBetaLogo() {
   }
 }
 
+/* -------------------------------------------------------------- buttons */
+
+/**
+ * The card's real buttons.
+ *
+ * These are not decoration: WhatsApp sends the id back when someone presses
+ * one, and handler.js routes that id straight into this command. If the
+ * installed Baileys build cannot carry buttons, or gifted-btns is missing, we
+ * quietly fall back to the plain card so the menu can never break.
+ */
+const HOME_BUTTONS = [
+  { id: 'menu_all', text: '\u{1F4DA} All commands' },
+  { id: 'menu_search', text: '\u{1F50D} Search' },
+  { id: 'menu_beta', text: '\u{1F380} Beta' },
+  { id: 'menu_ping', text: '\u26A1 Ping' },
+];
+
+const SECTION_BUTTONS = [
+  { id: 'menu_home', text: '\u{1F3E0} Home' },
+  { id: 'menu_all', text: '\u{1F4DA} All commands' },
+  { id: 'menu_search', text: '\u{1F50D} Search' },
+];
+
+function quickReplies(list) {
+  return list.map((b) => ({
+    name: 'quick_reply',
+    buttonParamsJson: JSON.stringify({ display_text: b.text, id: b.id }),
+  }));
+}
+
+/**
+ * Try to send `text` with pressable buttons. Resolves the sent message, or
+ * null when buttons are not available so the caller can send a plain card.
+ */
+async function sendWithButtons(sock, jid, msg, text, list, image) {
+  let mod;
+  try {
+    mod = require('gifted-btns');
+  } catch (_) {
+    return null;
+  }
+  const send = typeof mod.sendButtons === 'function'
+    ? mod.sendButtons
+    : (typeof mod.default === 'function' ? mod.default : null);
+  if (!send) return null;
+
+  const base = {
+    text,
+    footer: 'Ladybug \u00b7 beta',
+    buttons: quickReplies(list),
+    headerType: 1,
+  };
+
+  // Some builds want an image header, some choke on it. Try both.
+  const variants = image ? [{ ...base, image }, base] : [base];
+  for (const payload of variants) {
+    try {
+      const sent = await send(sock, jid, payload, { quoted: msg });
+      if (sent) return sent;
+    } catch (e) {
+      console.error('[menu] button send failed, retrying plain:', e.message);
+    }
+  }
+  return null;
+}
+
 /**
  * Send one card. Uses the banner image as the caption carrier when the card
  * fits a caption; otherwise sends the banner alone and the card as text, so a
@@ -427,7 +493,8 @@ async function sendHome(sock, msg, extra, commands, categories, ordered, page = 
   const safePage = Math.max(0, Math.min(page, pages.length - 1));
   const text = homeText(commands, categories, ordered, safePage);
 
-  const sent = await sendCard(sock, msg, extra, text);
+  let sent = await sendWithButtons(sock, extra.from, msg, text, HOME_BUTTONS, localMenuImage());
+  if (!sent) sent = await sendCard(sock, msg, extra, text);
   const msgId = sent?.key?.id || msg?.key?.id || null;
 
   remember(extra.from, { mode: 'home', ordered, page: safePage, msgId });
@@ -436,7 +503,11 @@ async function sendHome(sock, msg, extra, commands, categories, ordered, page = 
 
 async function sendCategory(sock, msg, extra, key, categories, ordered) {
   const text = categoryText(key, categories);
-  const sent = await sendCard(sock, msg, extra, text);
+  // Long sections are split by sendCard; only short ones can carry buttons.
+  let sent = text.length <= 900
+    ? await sendWithButtons(sock, extra.from, msg, text, SECTION_BUTTONS, null)
+    : null;
+  if (!sent) sent = await sendCard(sock, msg, extra, text);
   const msgId = sent?.key?.id || msg?.key?.id || null;
 
   remember(extra.from, { mode: 'category', key, ordered, page: 0, msgId });

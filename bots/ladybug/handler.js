@@ -651,70 +651,66 @@ const handleMessage = async (sock, msg) => {
     // Return early for non-group messages with no recognizable content
     if (!content || actualMessageTypes.length === 0) return;
     
-    // 🔹 Button response should also check unwrapped content
-    const btn = content.buttonsResponseMessage || msg.message?.buttonsResponseMessage;
-    if (btn) {
-      const buttonId = btn.selectedButtonId;
-      const displayText = btn.selectedDisplayText;
-      
-      // Handle button clicks by routing to commands
-      if (buttonId === 'btn_menu') {
-        // Execute menu command
-        const menuCmd = commands.get('menu');
-        if (menuCmd) {
-          await menuCmd.execute(sock, msg, [], {
-            from,
-            sender,
-            isGroup,
-            groupMetadata,
-            isOwner: isOwner(sender),
-            isAdmin: await isAdmin(sock, sender, from, groupMetadata),
-            isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
-            isMod: isMod(sender),
-            reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
-            react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
-          });
-        }
-        return;
-      } else if (buttonId === 'btn_ping') {
-        // Execute ping command
-        const pingCmd = commands.get('ping');
-        if (pingCmd) {
-          await pingCmd.execute(sock, msg, [], {
-            from,
-            sender,
-            isGroup,
-            groupMetadata,
-            isOwner: isOwner(sender),
-            isAdmin: await isAdmin(sock, sender, from, groupMetadata),
-            isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
-            isMod: isMod(sender),
-            reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
-            react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
-          });
-        }
-        return;
-      } else if (buttonId === 'btn_help') {
-        // Execute list command again (help)
-        const listCmd = commands.get('list');
-        if (listCmd) {
-          await listCmd.execute(sock, msg, [], {
-            from,
-            sender,
-            isGroup,
-            groupMetadata,
-            isOwner: isOwner(sender),
-            isAdmin: await isAdmin(sock, sender, from, groupMetadata),
-            isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
-            isMod: isMod(sender),
-            reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
-            react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
-          });
-        }
-        return;
+    // 🔹 Button presses. Quick replies, template buttons, list rows and
+    // native-flow buttons all arrive in different envelopes, so normalise every
+    // one of them into a single id and route it like a typed command.
+    const rawBtn = content.buttonsResponseMessage
+      || content.templateButtonReplyMessage
+      || content.listResponseMessage
+      || content.interactiveResponseMessage
+      || msg.message?.buttonsResponseMessage
+      || msg.message?.templateButtonReplyMessage
+      || msg.message?.listResponseMessage
+      || msg.message?.interactiveResponseMessage;
+
+    let buttonId = '';
+    if (rawBtn) {
+      buttonId = rawBtn.selectedButtonId
+        || rawBtn.selectedId
+        || rawBtn.singleSelectReply?.selectedRowId
+        || rawBtn.buttonId
+        || '';
+      const flow = rawBtn.nativeFlowResponseMessage?.paramsJson;
+      if (!buttonId && flow) {
+        try {
+          const parsed = JSON.parse(flow);
+          buttonId = parsed.id || parsed.selectedId || parsed.button_id || parsed.rowId || '';
+        } catch (_) { /* not JSON - ignore */ }
       }
     }
-    
+
+    if (buttonId) {
+      const id = String(buttonId);
+      const btnCtx = {
+        from,
+        sender,
+        isGroup,
+        groupMetadata,
+        isOwner: isOwner(sender),
+        isAdmin: await isAdmin(sock, sender, from, groupMetadata),
+        isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
+        isMod: isMod(sender),
+        reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+        react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } }),
+      };
+      const run = async (name, argv) => {
+        const cmd = commands.get(name);
+        if (cmd) await cmd.execute(sock, msg, argv, btnCtx);
+      };
+
+      if (id === 'btn_ping' || id === 'menu_ping') return await run('ping', []);
+      if (id === 'btn_help' || id === 'menu_help') return await run('list', []);
+      if (id.startsWith('menu_cat:')) return await run('menu', [id.slice('menu_cat:'.length)]);
+      if (id === 'menu_home') return await run('menu', ['home']);
+      if (id === 'menu_all') return await run('menu', ['all']);
+      if (id === 'menu_beta') return await run('menu', ['beta']);
+      if (id === 'menu_search') return await run('menu', ['search']);
+      if (id === 'btn_menu' || id === 'menu') return await run('menu', []);
+
+      console.log('[handler] unhandled button id:', id);
+      return;
+    }
+
     // Get message body from unwrapped content
     let body = '';
     if (content.conversation) {

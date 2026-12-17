@@ -39,8 +39,55 @@ function getFfmpeg() {
   }
 }
 
+/**
+ * Filter chains for the noisy-room retries.
+ *
+ * The first attempt always uses the untouched clip, so a clean recording can
+ * never be made worse. Only when Shazam says "no match" do we start cleaning:
+ * rumble and hiss are cut at the edges of the musical band, FFT denoise pulls
+ * the broadband floor down, and dynaudnorm lifts the music back up so the
+ * fingerprint has something to bite on. `anlmdn` is the gentler second opinion
+ * for speech-over-music, where afftdn can smear the vocal.
+ */
+const DENOISE_CHAINS = [
+  'highpass=f=150,lowpass=f=8500,afftdn=nf=-25,dynaudnorm=f=250:g=12',
+  'highpass=f=120,lowpass=f=9000,anlmdn=s=7:p=0.002:r=0.006,dynaudnorm=f=250:g=12',
+  'afftdn=nr=18:nf=-30:tn=1,loudnorm=I=-16:TP=-1.5',
+];
+
+/** POST one audio buffer to the recogniser. */
+function recognize(data, type, name, start) {
+  const form = new FormData();
+  form.append('file', new Blob([data], { type }), name);
+  form.append('retries', '2');
+  form.append('start', String(start || 0));
+  return apiFetch('/v1/shazam/recognize', { method: 'POST', body: form });
+}
+
+/**
+ * Where to listen next when the first window fails.
+ *
+ * People reply to a long voice note or a whole song, so the opening seconds are
+ * often silence or chatter. We skip past the first clip, then sweep the file at
+ * quarter points, which is where the chorus or a clean instrumental usually is.
+ */
+function buildWindows(start, duration) {
+  const out = [];
+  const push = (s) => {
+    const v = Math.max(0, Math.round(s));
+    if (!out.includes(v)) out.push(v);
+  };
+  push(start + CLIP_SECONDS);
+  if (duration > 0) {
+    push(duration * 0.25);
+    push(duration * 0.5);
+    push(duration * 0.75);
+  }
+  return out.slice(0, 4);
+}
+
 /** Cut a short mono mp3 clip starting at `start` seconds. Resolves false on any failure. */
-function makeClip(input, output, start) {
+function makeClip(input, output, start, filters) {
   return new Promise((resolve) => {
     let done = false;
     const finish = (ok) => {
@@ -50,7 +97,9 @@ function makeClip(input, output, start) {
       }
     };
     try {
-      const args = ['-y', '-ss', String(start || 0), '-i', input, '-t', String(CLIP_SECONDS), '-vn', '-ac', '1', '-ar', '44100', '-b:a', '128k', output];
+      const args = ['-y', '-ss', String(start || 0), '-i', input, '-t', String(CLIP_SECONDS), '-vn'];
+      if (filters) args.push('-af', filters);
+      args.push('-ac', '1', '-ar', '44100', '-b:a', '128k', output);
       const proc = spawn(getFfmpeg(), args, { stdio: 'ignore', windowsHide: true });
       const timer = setTimeout(() => {
         try { proc.kill('SIGKILL'); } catch (_) { /* ignore */ }
@@ -66,6 +115,29 @@ function makeClip(input, output, start) {
     }
   });
 }
+
+/** Read the duration in seconds. Resolves 0 when ffprobe is unavailable. */
+function probeDuration(input) {
+  return new Promise((resolve) => {
+    try {
+      const ffprobe = getFfmpeg().replace(/ffmpeg(\.exe)?$/i, 'ffprobe$1');
+      const proc = spawn(ffprobe, [
+        '-v', 'error', '-show_entries', 'format=duration',
+        '-of', 'default=noprint_wrappers=1:nokey=1', input,
+      ], { windowsHide: true });
+      let out = '';
+      proc.stdout.on('data', (d) => { out += d; });
+      proc.on('error', () => resolve(0));
+      proc.on('close', () => {
+        const n = parseFloat(String(out).trim());
+        resolve(Number.isFinite(n) && n > 0 ? n : 0);
+      });
+    } catch (_) {
+      resolve(0);
+    }
+  });
+}
+
 
 /** Find the audio/video message: the quoted one first, then the command message itself. */
 function findMedia(msg) {
@@ -223,12 +295,18 @@ module.exports = {
       const startArg = args.find((a) => /^\d+(\.\d+)?$/.test(a));
       const start = Math.min(Math.max(startArg ? parseFloat(startArg) : 0, 0), 3600);
 
-      let res;
+      let res = null;
+      let song = null;
       await react('🎧');
 
       if (url) {
         const qs = new URLSearchParams({ url, retries: '2', start: String(start) });
         res = await apiFetch(`/v1/shazam/recognize?${qs}`);
+        if (!res.ok) {
+          await react('❌');
+          return reply(`${theme.ICON.cross} ${errorText(res)}`);
+        }
+        song = parseResult(res.data);
       } else {
         const found = findMedia(msg);
         if (!found) {
@@ -263,29 +341,42 @@ module.exports = {
         tempFiles.push(input, output);
         fs.writeFileSync(input, buffer);
 
-        let upload = { data: buffer, name: 'clip', type: found.media.mimetype || 'application/octet-stream', start };
-        if (await makeClip(input, output, start)) {
-          upload = { data: fs.readFileSync(output), name: 'clip.mp3', type: 'audio/mpeg', start: 0 };
+        // Attempt 1 - the untouched clip. A clean recording must never regress,
+        // so nothing is filtered until Shazam has actually said "no match".
+        res = await recognize(buffer, found.media.mimetype || 'application/octet-stream', 'clip', start);
+        if (res.ok) song = parseResult(res.data);
+
+        // Attempt 2..n - the noisy-room ladder: other windows x denoise chains.
+        if (!song) {
+          const duration = await probeDuration(input);
+          const windows = buildWindows(start, duration);
+          let n = 0;
+          for (const win of windows) {
+            if (song) break;
+            for (const chain of DENOISE_CHAINS) {
+              if (song) break;
+              const cleaned = path.join(getTempDir(), `shz_dn_${stamp}_${n++}.mp3`);
+              tempFiles.push(cleaned);
+              if (!(await makeClip(input, cleaned, win, chain))) continue;
+              const r = await recognize(fs.readFileSync(cleaned), 'audio/mpeg', 'clip.mp3', 0);
+              if (!r.ok) continue;
+              const found2 = parseResult(r.data);
+              if (found2) { song = found2; res = r; }
+            }
+          }
         }
 
-        const form = new FormData();
-        form.append('file', new Blob([upload.data], { type: upload.type }), upload.name);
-        form.append('retries', '2');
-        form.append('start', String(upload.start));
-        res = await apiFetch('/v1/shazam/recognize', { method: 'POST', body: form });
+        if (!res || !res.ok) {
+          await react('❌');
+          return reply(`${theme.ICON.cross} ${errorText(res || { data: {} })}`);
+        }
       }
 
-      if (!res.ok) {
-        await react('❌');
-        return reply(`${theme.ICON.cross} ${errorText(res)}`);
-      }
-
-      const song = parseResult(res.data);
       if (!song) {
         await react('❌');
         return reply(
-          `${theme.ICON.cross} I could not recognise that one.\n` +
-          `Try a clip with clear music (10-20 seconds, less talking), or pick another part: *${prefix}shazam 30*`
+          `${theme.ICON.cross} I could not recognise that one, even after cleaning up the background noise.\n` +
+          `Try a clip where the music is loudest (10-20 seconds), or pick another part: *${prefix}shazam 30*`
         );
       }
 
