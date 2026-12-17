@@ -3,7 +3,7 @@
  */
 
 const config = require('./config');
-const { sendBranded } = require('./utils/brandReply');
+const { sendBranded, brandSocket } = require('./utils/brandReply');
 const database = require('./database');
 const { loadCommands } = require('./utils/commandLoader');
 const { addMessage } = require('./utils/groupstats');
@@ -464,6 +464,9 @@ const isSystemJid = (jid) => {
 
 // Main message handler
 const handleMessage = async (sock, msg) => {
+  // Every text reply a command sends gets the Ntandomods card, whether it goes
+  // through `reply` or calls sock.sendMessage directly.
+  sock = brandSocket(sock);
   try {
     // Debug logging to see all messages
     // Debug log removed

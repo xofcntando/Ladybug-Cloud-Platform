@@ -7,6 +7,12 @@
  * and the whole card tappable. That is the only way to put a thumbnail on a
  * plain reply without sending a second message for every command.
  *
+ * Two ways in:
+ *   - `sendBranded(sock, jid, text, quoted)` for the handler's `reply` helper.
+ *   - `brandSocket(sock)` which wraps `sendMessage` so *every* text message a
+ *     command sends gets the card, even when the command calls
+ *     `sock.sendMessage` directly instead of going through `reply`.
+ *
  * The thumbnail is read once and cached, so a bot answering hundreds of
  * messages never touches the disk more than once. If the file is missing the
  * reply is sent as ordinary text - branding must never be the reason a command
@@ -37,6 +43,22 @@ function thumbnail() {
   return cached;
 }
 
+/** The externalAdReply block, or null when there is no thumbnail to show. */
+function adReply() {
+  const jpeg = thumbnail();
+  if (!jpeg) return null;
+  return {
+    title: BRAND_TITLE,
+    body: BRAND_BODY,
+    mediaType: 1,
+    thumbnail: jpeg,
+    mediaUrl: BRAND_URL,
+    sourceUrl: BRAND_URL,
+    renderLargerThumbnail: false,
+    showAdAttribution: false,
+  };
+}
+
 /**
  * Build a text payload with the brand card attached.
  * @param {string} text
@@ -44,21 +66,9 @@ function thumbnail() {
  */
 function brandedPayload(text, extra = {}) {
   const payload = { text: String(text === undefined || text === null ? '' : text), ...extra };
-  const jpeg = thumbnail();
-  if (!jpeg) return payload;
-
-  payload.contextInfo = {
-    externalAdReply: {
-      title: BRAND_TITLE,
-      body: BRAND_BODY,
-      mediaType: 1,
-      thumbnail: jpeg,
-      mediaUrl: BRAND_URL,
-      sourceUrl: BRAND_URL,
-      renderLargerThumbnail: false,
-      showAdAttribution: false,
-    },
-  };
+  const card = adReply();
+  if (!card) return payload;
+  payload.contextInfo = { externalAdReply: card };
   return payload;
 }
 
@@ -70,4 +80,64 @@ async function sendBranded(sock, jid, text, quoted) {
   return sock.sendMessage(jid, brandedPayload(text), quoted ? { quoted } : undefined);
 }
 
-module.exports = { brandedPayload, sendBranded, thumbnail, BRAND_TITLE, BRAND_URL };
+// Payload shapes where an ad card would fight with the interactive UI.
+const SKIP_KEYS = [
+  'buttons',
+  'templateButtons',
+  'interactiveButtons',
+  'sections',
+  'listMessage',
+  'interactiveMessage',
+  'viewOnce',
+  'poll',
+  'react',
+  'delete',
+  'forward',
+];
+
+/**
+ * Add the brand card to a plain `{ text }` payload. Anything that already has
+ * its own contextInfo, or that is an interactive/media payload, is returned
+ * untouched.
+ */
+function brandContent(content) {
+  if (!content || typeof content !== 'object') return content;
+  if (typeof content.text !== 'string' || !content.text.trim()) return content;
+  if (content.contextInfo) return content;
+  if (SKIP_KEYS.some((k) => k in content)) return content;
+
+  const card = adReply();
+  if (!card) return content;
+  return { ...content, contextInfo: { externalAdReply: card } };
+}
+
+const proxies = new WeakMap();
+
+/**
+ * Wrap a Baileys socket so every plain text message carries the brand card.
+ * The wrapper inherits from the real socket, so all other methods and
+ * properties keep working, and it is cached per socket.
+ */
+function brandSocket(sock) {
+  if (!sock || typeof sock.sendMessage !== 'function') return sock;
+  const existing = proxies.get(sock);
+  if (existing) return existing;
+
+  const proxy = Object.create(sock);
+  proxy.sendMessage = (jid, content, options) =>
+    sock.sendMessage(jid, brandContent(content), options);
+
+  proxies.set(sock, proxy);
+  return proxy;
+}
+
+module.exports = {
+  brandedPayload,
+  brandContent,
+  brandSocket,
+  sendBranded,
+  thumbnail,
+  adReply,
+  BRAND_TITLE,
+  BRAND_URL,
+};
