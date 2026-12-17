@@ -9,7 +9,9 @@ const { getTempDir, deleteTempFile } = require('../../utils/tempManager');
 const { fitWhatsAppImage } = require('../../utils/fitImage');
 const config = require('../../config');
 
-const animeApi = require('../../utils/animeApi');
+const BASE = `${config.ladybugApiUrl}/v1/anime/image`;
+const CATEGORY = 'waifu';
+const API_KEY = config.ladybugApiKey;
 
 module.exports = {
   name: 'waifu',
@@ -19,8 +21,18 @@ module.exports = {
   usage: 'waifu',
   execute: async (sock, msg, args, extra) => {
     try {
-      // Fetch JSON from API to get image URL (current /v1 API, legacy fallback)
-      const result = await animeApi.get('/v1/anime/image', '/api/anime/waifu', { category: 'waifu' });
+      // Fetch JSON from API to get image URL
+      const url = `${BASE}?category=${CATEGORY}&apikey=${API_KEY}`;
+      const response = await axios.get(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0',
+          'Accept': 'application/json'
+        },
+        timeout: 30000
+      });
+      
+      // Ladybug returns { result: { url, image } }; older APIs returned a string URL
+      const result = response.data?.result || response.data;
       const imageUrl = typeof result === 'string' ? result : (result?.url || result?.image);
       
       if (!imageUrl || typeof imageUrl !== 'string') {

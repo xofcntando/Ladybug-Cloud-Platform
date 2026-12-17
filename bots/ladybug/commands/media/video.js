@@ -1,37 +1,27 @@
 /**
  * Video Downloader - YouTube MP4 via Ladybug API
+ * Fixed for Ladybug-Mini WhatsApp Bot
  */
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
 const yts = require('yt-search');
 const axios = require('axios');
-const ffmpegPath = require('../../utils/ffmpeg').getFfmpegPath() || 'ffmpeg';
 const APIs = require('../../utils/api');
-const YTStream = require('../../utils/ytstream');
 const config = require('../../config');
-const { ytdlpVideo, hasCookies } = require('../../utils/ytdlp');
+const { ytdlpVideo } = require('../../utils/ytdlp');
+const guard = require('../../utils/dlGuard');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const YT_API = config.mediaApiUrl;
-const YT_API_KEY = config.mediaApiKey;
-const PRINCE_API = String(config.princeApiUrl || 'https://api.princetechn.com').replace(/\/$/, '');
-const PRINCE_API_KEY = config.princeApiKey || 'prince';
-const HECTOR_API = 'https://yt-dl.officialhectormanuel.workers.dev';
-
-function isYouTubeUrl(text) {
-  return /youtube\.com|youtu\.be/i.test(text);
-}
-
-function extractUrl(text) {
-  const match = String(text).match(/https?:\/\/[^\s]+/i);
-  return match ? match[0] : text.trim();
-}
+const YT_API = String(config.mediaApiUrl || config.ladybugApiUrl || 'https://ladybug-api-e8q8.onrender.com').replace(/\/$/, '');
+const YT_API_KEY = config.mediaApiKey || config.ladybugApiKey || 'nzN64y+bq1bd/QwnMLOxxQDgG5AL78ul82qg4tPI1lk=';
+const DEFAULT_QUALITY = String(config.videoQuality || '360');
 
 function pickUrl(result) {
-  const url = result?.download || result?.dl_url || result?.dl;
+  if (!result) return null;
+  const url = result?.download || result?.dl_url || result?.dl || result?.file?.download_url || result?.download_url;
   return url && /^https?:\/\//i.test(url) ? url : null;
 }
 
@@ -40,320 +30,155 @@ function toYouTubeWatchUrl(input) {
   return id ? `https://youtu.be/${id}` : String(input || '').trim();
 }
 
-function videoQuality(value, fallback = '720') {
+function videoQuality(value, fallback = DEFAULT_QUALITY) {
   return String(value || '').match(/(\d{3,4})/)?.[1] || fallback;
 }
 
-function pickQualityUrl(videos, wanted = '720') {
-  if (!videos || typeof videos !== 'object' || Array.isArray(videos)) return null;
-  const ladder = ['1080', '720', '480', '360', '240', '144'];
-  const want = videoQuality(wanted);
-  const start = Math.max(0, ladder.indexOf(want));
-  const order = ladder.slice(start).concat(ladder.slice(0, start));
-  for (const quality of order) {
-    const url = videos[quality] || videos[`${quality}p`];
-    if (typeof url === 'string' && /^https?:\/\//i.test(url)) return url;
-  }
-  return null;
-}
-
-function princeFileUrl(result, quality) {
-  const direct = result?.downloadUrl || result?.download_url || result?.video || pickUrl(result);
-  if (typeof direct === 'string' && /^https?:\/\//i.test(direct)) return direct;
-  return pickQualityUrl(result?.videos, quality);
-}
-
-async function princeVideoDownload(url, quality = '720') {
-  const watchUrl = toYouTubeWatchUrl(url);
+async function ladybugVideoDownload({ url, query, quality = DEFAULT_QUALITY }) {
   const q = videoQuality(quality);
-  const endpoint = new URL('/api/download/ytvideo', PRINCE_API);
-  endpoint.searchParams.set('apikey', PRINCE_API_KEY);
-  endpoint.searchParams.set('quality', q);
-  endpoint.searchParams.set('url', watchUrl);
-  const { data, status } = await axios.get(endpoint.toString(), {
-    timeout: 25000,
-    validateStatus: () => true,
-    headers: { Accept: 'application/json', 'User-Agent': UA },
-  });
-  const result = data?.result || data;
-  if (status >= 400 || data?.success === false || result?.error) {
-    throw new Error(result?.error || data?.message || data?.error || `Prince API HTTP ${status}`);
-  }
-  const dl_url = princeFileUrl(result, q);
-  if (!dl_url) throw new Error('Prince API returned no download URL');
-  return { title: result?.title || 'Video', dl_url, sourceUrl: watchUrl };
-}
-
-async function hectorVideoDownload(url, quality = '720') {
-  const { data, status } = await axios.get(HECTOR_API, {
-    params: { url: toYouTubeWatchUrl(url) },
-    timeout: 30000,
-    validateStatus: () => true,
-    headers: { Accept: 'application/json', 'User-Agent': UA },
-  });
-  if (status >= 400 || data?.status === false) {
-    throw new Error(data?.message || data?.error || `Hector API HTTP ${status}`);
-  }
-  const q = videoQuality(quality);
-  const dl_url = pickQualityUrl(data?.videos, q)
-    || pickQualityUrl(data?.result?.videos, q)
-    || princeFileUrl(data, q);
-  if (!dl_url || /[?&]format=mp3(?:&|$)/i.test(dl_url)) {
-    throw new Error('Hector API returned no video URL');
-  }
-  return { title: data?.title || 'Video', dl_url, sourceUrl: url };
-}
-
-function formatInfo(video) {
-  const views = Number(video.views || 0).toLocaleString('en-US');
-  return `🎬 *${video.title}*\n⏱ Duration: ${video.timestamp || '—'}\n👀 Views: ${views}`;
-}
-
-async function ladybugVideoDownload({ url, query, format = '720p' }) {
-  const params = { apikey: YT_API_KEY, format };
-  if (url) params.url = url;
-  else params.query = query;
-
-  const { data } = await axios.get(`${YT_API}/api/download/ytmp4`, {
-    params,
-    timeout: 180000,
-    headers: { Accept: 'application/json', 'User-Agent': UA },
-  });
-
-  if (!data?.success) {
-    throw new Error(data?.result?.error || 'Ladybug API failed');
-  }
-
-  const dl_url = pickUrl(data.result);
-  if (!dl_url) throw new Error('Ladybug API returned no download URL');
-
-  return {
-    title: data.result?.title || 'Video',
-    dl_url,
-    sourceUrl: data.result?.url || url,
+  const headers = {
+    'X-API-Key': YT_API_KEY,
+    'User-Agent': UA,
+    Accept: 'application/json, text/plain, */*',
   };
-}
 
-async function legacyVideoDownload(url) {
-  try {
-    return await APIs.getEliteProTechVideoByUrl(url);
-  } catch {
-    try {
-      return await APIs.getYupraVideoByUrl(url);
-    } catch {
-      return APIs.getOkatsuVideoByUrl(url);
+  const routes = url
+    ? [
+        { path: '/api/download/ytmp4', params: { url, format: `${q}p` } },
+        { path: '/v1/media/ytmp4', params: { url, quality: q } },
+      ]
+    : [
+        { path: '/api/download/ytmp4', params: { query, format: `${q}p` } },
+        { path: '/v1/yt/play', params: { query, type: 'video', quality: q } },
+      ];
+
+  const cacheKey = `video:${toYouTubeWatchUrl(url || query)}:${q}`;
+  const cached = guard.cacheGet(cacheKey);
+  if (cached) return cached;
+
+  let lastErr;
+  let sawBusy = false;
+  for (let round = 0; round < 3; round++) {
+    sawBusy = false;
+    let busyRes = null;
+    for (const r of routes) {
+      try {
+        const res = await axios.get(`${YT_API}${r.path}`, {
+          params: { ...r.params, apikey: encodeURIComponent(YT_API_KEY) },
+          timeout: 180000,
+          validateStatus: () => true,
+          headers,
+        });
+        const { data, status } = res;
+
+        if (status === 503) {
+          sawBusy = true;
+          busyRes = res;
+          continue;
+        }
+        if (status >= 400 || data?.success === false) {
+          continue;
+        }
+
+        const file = data?.file || data?.result || data;
+        // Use the link the API returns. file.id is the YouTube video id, NOT the /dl/ file id.
+        const dl_url = pickUrl(file) || pickUrl(data) || (data?.file?.id ? `${YT_API}/dl/${data.file.id}` : null); // /v1/media/* returns {file:{id}} = real file id
+
+        if (dl_url) {
+          const out = {
+            title: file.title || data.title || 'Video',
+            dl_url,
+            sourceUrl: file.url || data.webpage_url || url,
+          };
+          guard.cacheSet(cacheKey, out);
+          return out;
+        }
+      } catch (e) {
+        lastErr = e;
+      }
     }
-  }
-}
-
-async function resolveVideo({ url, query }) {
-  let videoUrl = url;
-  if (!videoUrl && query) {
-    const search = await yts(query);
-    videoUrl = search?.videos?.[0]?.url;
-    if (!videoUrl) throw new Error('No videos found');
+    if (!sawBusy) break;
+    if (round < 2) await sleep(guard.retryDelayMs(busyRes));
   }
 
-  const localYtdlp = ['yt-dlp (local)', async () => {
-    const v = await ytdlpVideo(toYouTubeWatchUrl(videoUrl));
-    return { title: v.title || 'Video', buffer: v.buffer, sourceUrl: videoUrl };
-  }];
-  // Local yt-dlp doesn't depend on shared API keys (which hit 429 / daily limits), so it is the
-  // reliable path. With cookies configured it goes first; otherwise right after the quick APIs.
-  const steps = [
-    ['Ladybug', () => ladybugVideoDownload({ url: videoUrl })],
-    ['Prince', () => princeVideoDownload(videoUrl)],
-    ...(YTStream.enabled() ? [['YTStream', () => YTStream.video(videoUrl)]] : []),
-    localYtdlp,
-    ['Hector', () => hectorVideoDownload(videoUrl)],
-  ];
-  if (hasCookies()) steps.unshift(steps.splice(2, 1)[0]);
-  let lastError;
-  const failures = [];
-  for (const [name, run] of steps) {
-    try {
-      return await run();
-    } catch (err) {
-      lastError = err;
-      failures.push(`${name}: ${String(err?.message || err).slice(0, 120)}`);
-      console.error(`[video] ${name} failed:`, err?.message || err);
-    }
+  if (sawBusy) {
+    const e = new Error('busy');
+    e.busy = true;
+    throw e;
   }
-
-  try {
-    const legacy = await legacyVideoDownload(videoUrl);
-    const dl_url = legacy?.download || legacy?.dl_url || legacy?.dl;
-    if (!dl_url) throw new Error('Legacy API returned no download URL');
-    return { title: legacy?.title || 'Video', dl_url, sourceUrl: videoUrl };
-  } catch (err) {
-    const botCheck = failures.some((f) => /sign in to confirm|not a bot|cookies/i.test(f));
-    const summary = failures.join(' | ');
-    throw new Error(
-      botCheck
-        ? `YouTube is blocking this server. Add YouTube cookies (YT_COOKIES_B64). [${summary}]`
-        : `All sources failed. [${summary}]`
-    );
-  }
-}
-
-function runFfmpeg(args) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(ffmpegPath, args, { windowsHide: true });
-    let err = '';
-    child.stderr.on('data', (chunk) => { err += chunk.toString(); });
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(err.trim().split('\n').slice(-2).join(' ') || `ffmpeg exited ${code}`));
-    });
-  });
-}
-
-function inspectMedia(file) {
-  return new Promise((resolve) => {
-    const child = spawn(ffmpegPath, ['-hide_banner', '-i', file], { windowsHide: true });
-    let err = '';
-    child.stderr.on('data', (chunk) => { err += chunk.toString(); });
-    child.on('close', () => {
-      const video = /Stream #\d+:\d+.*Video:\s*([a-z0-9]+)/i.exec(err)?.[1]?.toLowerCase() || '';
-      const audio = /Stream #\d+:\d+.*Audio:\s*([a-z0-9]+)/i.exec(err)?.[1]?.toLowerCase() || '';
-      const size = /Video:.*?(\d{2,5})x(\d{2,5})/i.exec(err);
-      resolve({ video, audio, height: size ? Number(size[2]) : 0 });
-    });
-  });
-}
-
-function looksLikeMedia(buf) {
-  if (!buf || buf.length < 16) return false;
-  if (buf.slice(4, 8).toString('ascii') === 'ftyp') return true;
-  return buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
-}
-
-async function toWhatsAppMp4(input, output) {
-  const info = await inspectMedia(input);
-  const h264 = info.video === 'h264';
-  const aac = !info.audio || info.audio === 'aac';
-  if (h264 && aac) {
-    await runFfmpeg(['-y', '-i', input, '-c', 'copy', '-movflags', '+faststart', output]);
-    return;
-  }
-  const args = ['-y', '-i', input];
-  if (!h264) {
-    args.push('-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-pix_fmt', 'yuv420p');
-    if (info.height > 720) args.push('-vf', 'scale=-2:720');
-  } else {
-    args.push('-c:v', 'copy');
-  }
-  if (info.audio && !aac) args.push('-c:a', 'aac', '-b:a', '128k');
-  else if (info.audio) args.push('-c:a', 'copy');
-  else args.push('-an');
-  args.push('-movflags', '+faststart', output);
-  await runFfmpeg(args);
-}
-
-async function sendVideoBuffer(sock, jid, msg, source, title) {
-  const botName = config.botName;
-  const fileName = `${(title || 'video').replace(/[^\w\s-]/g, '').trim() || 'video'}.mp4`;
-  const caption = /*xmasdl*/ (() => { const t = `*${title || 'Video'}*\n\n> *_Downloaded by ${botName}_*`; try { return require('../../utils/festive').dress(t, 'done'); } catch (e) { return t; } })();
-  const stamp = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  const input = path.join(os.tmpdir(), `ytv-${stamp}.mp4`);
-  const output = path.join(os.tmpdir(), `ytv-${stamp}-wa.mp4`);
-
-  try {
-    if (!looksLikeMedia(source)) throw new Error('Download was not a video file');
-    fs.writeFileSync(input, source);
-    await toWhatsAppMp4(input, output);
-    const video = fs.readFileSync(output);
-    if (!looksLikeMedia(video)) throw new Error('Converted file is not a video');
-    await sock.sendMessage(jid, {
-      video,
-      mimetype: 'video/mp4',
-      fileName,
-      caption,
-    }, { quoted: msg });
-  } finally {
-    for (const file of [input, output]) {
-      if (fs.existsSync(file)) fs.unlinkSync(file);
-    }
-  }
-}
-
-async function sendVideo(sock, jid, msg, videoUrl, title) {
-  const { data } = await axios.get(videoUrl, {
-    responseType: 'arraybuffer',
-    timeout: 180000,
-    maxContentLength: 80 * 1024 * 1024,
-    maxBodyLength: 80 * 1024 * 1024,
-    headers: { 'User-Agent': UA, Accept: 'video/mp4,video/*,*/*' },
-  });
-  await sendVideoBuffer(sock, jid, msg, Buffer.from(data), title);
+  throw lastErr || new Error('Ladybug API video download failed');
 }
 
 module.exports = {
-  name: 'ytvideo',
-  aliases: ['ytv', 'ytmp4', 'ytvid', 'video'],
+  name: 'video',
+  aliases: ['ytvideo', 'ytmp4', 'mp4'],
   category: 'media',
   description: 'Download video from YouTube',
-  usage: ',video <video name or URL>',
+  usage: '.video <song name or YouTube link>',
 
-  async execute(sock, msg, args, extra) {
+  async execute(sock, msg, args) {
+    const chatId = msg.key.remoteJid;
+    const lockKey = `video:${chatId}:${msg.key.participant || chatId}`;
+    if (!guard.acquire(lockKey)) {
+      return sock.sendMessage(chatId, { text: '⏳ You already have a download running. Please wait for it to finish.' }, { quoted: msg });
+    }
     try {
-      const query = args.join(' ').trim();
-      const from = extra?.from || msg.key.remoteJid;
-      const reply = extra?.reply
-        || ((text) => sock.sendMessage(from, { text }, { quoted: msg }));
+      return await this.run(sock, msg, args);
+    } finally {
+      guard.release(lockKey);
+    }
+  },
 
-      if (!query) {
-        return reply('Usage: `,video <name or YouTube URL>`\nExample: `,video sirra`');
+  async run(sock, msg, args) {
+    try {
+      const text = args.join(' ').trim();
+      const chatId = msg.key.remoteJid;
+
+      if (!text) {
+        return await sock.sendMessage(
+          chatId,
+          { text: 'Usage: .video <video name or YouTube link>' },
+          { quoted: msg }
+        );
       }
 
-      let preview = null;
-      if (isYouTubeUrl(query)) {
-        const url = extractUrl(query);
-        const ytId = (url.match(/(?:youtu\.be\/|v=)([a-zA-Z0-9_-]{11})/) || [])[1];
-        preview = {
-          url,
-          title: 'YouTube Video',
-          thumbnail: ytId ? `https://i.ytimg.com/vi/${ytId}/sddefault.jpg` : null,
-        };
-      } else {
-        const search = await yts(query);
-        preview = search?.videos?.[0];
-        if (!preview) return reply('❌ No results found. Try another search.');
-      }
+      await sock.sendMessage(chatId, { text: '⏳ Fetching video, please wait...' }, { quoted: msg });
 
-      await sock.sendMessage(from, { react: { text: '🎬', key: msg.key } });
-
-      if (preview.thumbnail) {
+      let result;
+      try {
+        result = await ladybugVideoDownload({
+          url: text.includes('youtube.com') || text.includes('youtu.be') ? text : undefined,
+          query: text,
+        });
+      } catch (err) {
         try {
-          await sock.sendMessage(from, {
-            image: { url: preview.thumbnail },
-            caption: /*xmasdl*/ (() => { const t = `${formatInfo(preview)}\n\nDownloading...`; try { return require('../../utils/festive').dress(t, 'dl'); } catch (e) { return t; } })(),
-          }, { quoted: msg });
-        } catch {
-          await reply(`${formatInfo(preview)}\n\nDownloading...`);
+          result = await APIs.getEliteProTechVideoByUrl(text);
+        } catch (e2) {
+          if (err.busy) throw err;
+          throw e2;
         }
       }
 
-      const dl = await resolveVideo({
-        url: isYouTubeUrl(query) ? extractUrl(query) : undefined,
-        query: isYouTubeUrl(query) ? undefined : query,
-      });
-
-      if (dl?.buffer) {
-        await sendVideoBuffer(sock, from, msg, dl.buffer, dl.title || preview.title);
-      } else {
-        if (!dl?.dl_url || !/^https?:\/\//i.test(dl.dl_url)) {
-          throw new Error('Invalid download response');
-        }
-        await sendVideo(sock, from, msg, dl.dl_url, dl.title || preview.title);
+      if (!result?.dl_url) {
+        throw new Error('Could not obtain video download link');
       }
+
+      await sock.sendMessage(
+        chatId,
+        {
+          video: { url: result.dl_url },
+          caption: `${result.title || ''}\nPowered by Ladybug`.trim(),
+          mimetype: 'video/mp4',
+        },
+        { quoted: msg }
+      );
     } catch (err) {
-      console.error('[video]', err?.message || err);
-      const from = extra?.from || msg.key.remoteJid;
-      const reply = extra?.reply
-        || ((text) => sock.sendMessage(from, { text }, { quoted: msg }));
-      await reply(`❌ Download failed: ${err?.message || 'Unknown error'}`);
+      console.error('Video command error:', err);
+      await sock.sendMessage(
+        msg.key.remoteJid,
+        { text: err.busy ? guard.BUSY_MESSAGE : `❌ Failed to download video: ${err.message || 'Error'}` },
+        { quoted: msg }
+      );
     }
   },
 };

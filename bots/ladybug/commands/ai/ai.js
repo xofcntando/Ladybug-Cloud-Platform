@@ -6,7 +6,7 @@ const APIs = require('../../utils/api');
 
 module.exports = {
   name: 'ai',
-  aliases: ['ask'],
+  aliases: ['gpt', 'chatgpt', 'ask'],
   category: 'ai',
   description: 'Chat with AI (ChatGPT-style)',
   usage: '.ai <question>',
