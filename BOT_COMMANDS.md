@@ -402,7 +402,7 @@ without anyone touching the phone.
 .autobio off             stop, keeping the current line
 .autobio every 30        rotate every 30 minutes
 .autobio next            advance immediately
-.autobio reset           restore the eight default phrases
+.autobio reset           restore the fifteen default phrases
 .autobio clear           empty the pool
 ```
 

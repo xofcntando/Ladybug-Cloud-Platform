@@ -34,6 +34,13 @@ const DEFAULT_POOL = [
   '🐞 Downloading, chatting, plotting',
   '🐞 Spots on, brain on',
   '🐞 Your friendly neighbourhood ladybug',
+  'Ntandomods built Ladybug Mini - one bug, endless features.',
+  'Ntandomods: code by day, bugs by night, online 24/7.',
+  'Ntandomods - turning ideas into commands since day one.',
+  'Built by Ntandomods. Powered by coffee and stubbornness.',
+  'Ntandomods: if it can be automated, it will be.',
+  'One dev. One ladybug. Infinite possibilities - Ntandomods.',
+  'Ntandomods never sleeps, the ladybug just keeps working.',
 ];
 
 const DEFAULTS = {
