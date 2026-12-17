@@ -403,6 +403,9 @@ async function startBotInner() {
       // Idempotent, and the timer only acts while this socket is open.
       try { require('./utils/weeklySongs').start(sock); } catch (e) { console.error('[weekly]', e.message); }
 
+      // AutoBio: rotate the bot's about line on a timer. Idempotent across reconnects.
+      try { require('./utils/autobio').start(sock); } catch (e) { console.error('[autobio]', e.message); }
+
       // Cleanup old chats (keep only active ones, e.g., last touched <1 day)
       const now = Date.now();
       for (const [jid, chatMsgs] of store.messages.entries()) {
