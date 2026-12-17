@@ -393,6 +393,7 @@ without anyone touching the phone.
 
 ```
 .autobio                 current state, pool and timer
+.autobio status          same as bare .autobio
 .autobio Type .menu      set the line right now
 .autobio add .bible      add a phrase to the pool
 .autobio list            the pool, with the live line marked
