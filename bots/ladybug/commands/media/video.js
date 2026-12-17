@@ -19,6 +19,8 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const YT_API = String(config.mediaApiUrl || config.ladybugApiUrl || 'https://ladybug-api-e8q8.onrender.com').replace(/\/$/, '');
 const YT_API_KEY = config.mediaApiKey || config.ladybugApiKey || 'nzN64y+bq1bd/QwnMLOxxQDgG5AL78ul82qg4tPI1lk=';
 const DEFAULT_QUALITY = String(config.videoQuality || '360');
+const LB_API = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net').replace(/\/$/, '');
+const LB_KEY = String(process.env.LB_API_KEY || config.lbApiKey || '').trim();
 
 function pickUrl(result) {
   if (!result) return null;
@@ -43,12 +45,22 @@ async function ladybugVideoDownload({ url, query, quality = DEFAULT_QUALITY }) {
     Accept: 'application/json, text/plain, */*',
   };
 
+  // Our own API is tried first in both branches.
+  const own = {
+    base: LB_API,
+    key: LB_KEY,
+    path: '/v1/media/download',
+    params: { url: url || query, type: 'video', quality: q },
+  };
+
   const routes = url
     ? [
+        own,
         { path: '/api/download/ytmp4', params: { url, format: `${q}p` } },
         { path: '/v1/media/ytmp4', params: { url, quality: q } },
       ]
     : [
+        own,
         { path: '/api/download/ytmp4', params: { query, format: `${q}p` } },
         { path: '/v1/yt/play', params: { query, type: 'video', quality: q } },
       ];
@@ -64,11 +76,13 @@ async function ladybugVideoDownload({ url, query, quality = DEFAULT_QUALITY }) {
     let busyRes = null;
     for (const r of routes) {
       try {
-        const res = await axios.get(`${YT_API}${r.path}`, {
-          params: { ...r.params, apikey: encodeURIComponent(YT_API_KEY) },
+        const base = r.base || YT_API;
+        const key = r.key || YT_API_KEY;
+        const res = await axios.get(`${base}${r.path}`, {
+          params: { ...r.params, apikey: encodeURIComponent(key) },
           timeout: 180000,
           validateStatus: () => true,
-          headers,
+          headers: { ...headers, 'X-API-Key': key },
         });
         const { data, status } = res;
 

@@ -15,6 +15,10 @@
  */
 
 const config = require('../config');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
 
 const API_URL = String(
   process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net'
@@ -82,6 +86,111 @@ async function fetchGif(url) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Transcode GIF bytes to a real H.264 MP4.
+ *
+ * WhatsApp cannot decode a GIF that is labelled `video/mp4`: it asks for a
+ * frame, gets nothing it understands, and renders the grey blurred placeholder
+ * instead of a playing animation. Sending actual MP4 bytes fixes that.
+ *
+ * Resolves true only when ffmpeg exited cleanly and wrote a plausible file.
+ */
+function gifToMp4(buffer, output) {
+  return new Promise((resolve) => {
+    let bin = 'ffmpeg';
+    try {
+      const ff = require('./ffmpeg');
+      bin = (ff && ff.getFfmpegPath && ff.getFfmpegPath()) || 'ffmpeg';
+    } catch (_) {
+      bin = 'ffmpeg';
+    }
+
+    // GIF demuxing does not survive a non-seekable stdin pipe ("Input/output
+    // error"), so hand ffmpeg a real file and clean it up afterwards.
+    const src = path.join(
+      os.tmpdir(),
+      `lb_rx_src_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.gif`
+    );
+    try {
+      fs.writeFileSync(src, buffer);
+    } catch (_) {
+      return resolve(false);
+    }
+
+    const args = [
+      '-hide_banner', '-loglevel', 'error',
+      '-f', 'gif', '-i', src,
+      '-movflags', 'faststart',
+      '-pix_fmt', 'yuv420p',
+      '-vf', "scale='min(480,iw)':-2:flags=lanczos,fps=15",
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '27',
+      '-an', '-y', output,
+    ];
+
+    let child;
+    try {
+      child = spawn(bin, args, { stdio: ['ignore', 'ignore', 'ignore'] });
+    } catch (_) {
+      try { fs.unlinkSync(src); } catch (__) {}
+      return resolve(false);
+    }
+
+    const cleanup = () => { try { fs.unlinkSync(src); } catch (_) {} };
+
+    const kill = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch (_) {}
+    }, 45000);
+
+    child.on('error', () => { clearTimeout(kill); cleanup(); resolve(false); });
+    child.on('close', (code) => {
+      clearTimeout(kill);
+      cleanup();
+      if (code !== 0) return resolve(false);
+      try {
+        resolve(fs.statSync(output).size > 2000);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  });
+}
+
+/**
+ * Send reaction media in a form WhatsApp can actually play.
+ *
+ * GIF -> MP4 first; if ffmpeg is missing on this host we fall back to a still
+ * image, because a still frame is far better than a blurred placeholder.
+ */
+async function sendReactionMedia(sock, from, msg, buffer, caption, mentions) {
+  const isGif = buffer.slice(0, 3).toString('latin1') === 'GIF';
+  if (!isGif) {
+    return sock.sendMessage(from, {
+      video: buffer, gifPlayback: true, mimetype: 'video/mp4', caption, mentions,
+    }, { quoted: msg });
+  }
+
+  const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const out = path.join(os.tmpdir(), `lb_rx_${stamp}.mp4`);
+  const ok = await gifToMp4(buffer, out);
+
+  if (ok) {
+    try {
+      return await sock.sendMessage(from, {
+        video: fs.readFileSync(out),
+        gifPlayback: true,
+        mimetype: 'video/mp4',
+        caption,
+        mentions,
+      }, { quoted: msg });
+    } finally {
+      try { fs.unlinkSync(out); } catch (_) {}
+    }
+  }
+
+  try { fs.unlinkSync(out); } catch (_) {}
+  return sock.sendMessage(from, { image: buffer, caption, mentions }, { quoted: msg });
 }
 
 /** Ask the API for one reaction GIF. Returns { url, anime, artist, source, provider }. */
@@ -160,17 +269,18 @@ function buildReactionCommand(action, opts = {}) {
         const caption = gif.anime ? `${line}\n_${gif.anime}_` : line;
         const mentions = target.kind === 'self' ? [] : [target.jid];
 
-        // Send the GIF bytes directly so WhatsApp does not have to fetch the
-        // remote URL itself (which fails on some hosts and always re-downloads).
-        let payload;
+        // Pull the bytes ourselves so WhatsApp never has to fetch the remote
+        // URL (some hosts block it, and it would re-download every time), then
+        // transcode GIF -> MP4 so the animation actually plays.
+        let buf;
         try {
-          const buf = await fetchGif(gif.url);
-          payload = { video: buf, gifPlayback: true, caption, mentions, mimetype: 'video/mp4' };
-        } catch (_) {
-          payload = { image: { url: gif.url }, caption, mentions };
+          buf = await fetchGif(gif.url);
+        } catch (fetchErr) {
+          console.error(`[anime:${action}] gif fetch failed: ${fetchErr.message}`);
+          return await sock.sendMessage(from, { image: { url: gif.url }, caption, mentions }, { quoted: msg });
         }
 
-        await sock.sendMessage(from, payload, { quoted: msg });
+        await sendReactionMedia(sock, from, msg, buf, caption, mentions);
       } catch (error) {
         const status = error?.status;
         console.error(`[anime:${action}] ${status || error.code || 'error'}: ${error.message}`);
@@ -186,6 +296,8 @@ module.exports = {
   REACTIONS,
   getReaction,
   fetchGif,
+  gifToMp4,
+  sendReactionMedia,
   buildReactionCommand,
   API_URL,
   API_KEY,

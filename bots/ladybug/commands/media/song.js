@@ -33,6 +33,8 @@ const YT_API_KEY = config.mediaApiKey || config.ladybugApiKey || 'nzN64y+bq1bd/Q
 const PRINCE_API = String(config.princeApiUrl || 'https://api.princetechn.com').replace(/\/$/, '');
 const PRINCE_API_KEY = config.princeApiKey || 'prince';
 const HECTOR_API = 'https://yt-dl.officialhectormanuel.workers.dev';
+const LB_API = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net').replace(/\/$/, '');
+const LB_KEY = String(process.env.LB_API_KEY || config.lbApiKey || '').trim();
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -163,6 +165,18 @@ async function ladybugSongDownload(url, title = '', attempts = 3) {
   };
 
   const endpoints = [
+    // Our own Ladybug API first: one call, one file, no third-party mirror.
+    {
+      base: LB_API,
+      key: LB_KEY,
+      path: '/v1/media/download',
+      params: { url, type: 'audio', audio_format: 'mp3', quality: 720 },
+      extract: (data) => ({
+        download: data?.file?.download_url || data?.download || data?.url,
+        title: data?.title,
+        thumbnail: data?.thumbnail,
+      }),
+    },
     {
       path: '/api/ytmp3',
       params: { url },
@@ -189,11 +203,13 @@ async function ladybugSongDownload(url, title = '', attempts = 3) {
     for (const ep of endpoints) {
       try {
         console.log(`[song] Requesting Ladybug endpoint ${ep.path} (attempt ${attempt})...`);
-        const res = await axios.get(`${YT_API}${ep.path}`, {
-          params: { ...ep.params, apikey: encodeURIComponent(YT_API_KEY) },
+        const base = ep.base || YT_API;
+        const key = ep.key || YT_API_KEY;
+        const res = await axios.get(`${base}${ep.path}`, {
+          params: { ...ep.params, apikey: encodeURIComponent(key) },
           timeout: 120000,
           validateStatus: () => true,
-          headers,
+          headers: { ...headers, 'X-API-Key': key },
         });
         const { data, status } = res;
 

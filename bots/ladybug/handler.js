@@ -3,6 +3,7 @@
  */
 
 const config = require('./config');
+const { sendBranded } = require('./utils/brandReply');
 const database = require('./database');
 const { loadCommands } = require('./utils/commandLoader');
 const { addMessage } = require('./utils/groupstats');
@@ -690,7 +691,7 @@ const handleMessage = async (sock, msg) => {
         isAdmin: await isAdmin(sock, sender, from, groupMetadata),
         isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
         isMod: isMod(sender),
-        reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+        reply: (text) => sendBranded(sock, from, text, msg),
         react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } }),
       };
       const run = async (name, argv) => {
@@ -872,7 +873,7 @@ const handleMessage = async (sock, msg) => {
                   isAdmin: await isAdmin(sock, sender, from, groupMetadata),
                   isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
                   isMod: isMod(sender),
-                  reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+                  reply: (text) => sendBranded(sock, from, text, msg),
                   react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
                 });
                 return; // Don't process as command after auto-converting
@@ -909,7 +910,7 @@ const handleMessage = async (sock, msg) => {
             isAdmin: await isAdmin(sock, sender, from, groupMetadata),
             isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
             isMod: isMod(sender),
-            reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+            reply: (text) => sendBranded(sock, from, text, msg),
             react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
           });
           return;
@@ -941,7 +942,7 @@ const handleMessage = async (sock, msg) => {
             isAdmin: await isAdmin(sock, sender, from, groupMetadata),
             isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
             isMod: isMod(sender),
-            reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+            reply: (text) => sendBranded(sock, from, text, msg),
             react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
           });
           if (handled) return; // Don't process as command if move was handled
@@ -959,7 +960,7 @@ const handleMessage = async (sock, msg) => {
         isGroup,
         groupMetadata,
         isOwner: isOwner(sender),
-        reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+        reply: (text) => sendBranded(sock, from, text, msg),
       });
       if (handled) return;
     } catch (e) {
@@ -1031,7 +1032,7 @@ const handleMessage = async (sock, msg) => {
             isGroup,
             groupMetadata,
             content,
-            reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+            reply: (text) => sendBranded(sock, from, text, msg),
           });
           if (handled) return;
         } catch (error) {
@@ -1124,7 +1125,7 @@ const handleMessage = async (sock, msg) => {
       isBotAdmin: await isBotAdmin(sock, from, groupMetadata),
       isMod: isMod(sender),
       content,
-      reply: (text) => sock.sendMessage(from, { text }, { quoted: msg }),
+      reply: (text) => sendBranded(sock, from, text, msg),
       react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
     });
     
