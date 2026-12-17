@@ -301,3 +301,45 @@ Tests: `node test/bot-commands.test.js`, `node test/report-inbox.test.js` and
 cannot remove them. The linked WhatsApp account is still an owner too, and any numbers in `OWNER_NUMBER` are
 added on top. To change the permanent list, edit `lib/bot-shims/permanent-owners.snippet.txt`; the installer
 re-applies it to `config.js` after every install and update.
+
+## 🎁 `.gift` — send coins, items and cards
+
+Gifting moves value between two members of the same chat and records every transfer, so
+the economy stays honest and the history is visible afterwards.
+
+```
+.gift @user 500          send 500 coins
+.gift @user 2.5k         k / m / b / t suffixes work
+.gift @user all          empty your wallet into theirs
+.gift @user pizza        send a shop item you already own
+.gifts                   the full catalogue
+.giftcard @user Happy birthday!   a 1024×512 greeting card image
+.giftbox                 what you sent and received here
+```
+
+Aliases: `.sendgift` `.give` `.giftcoins` for `.gift`; `.giftshop` `.giftlist`
+`.giftcatalog` for `.gifts`; `.giftmsg` `.greetcard` `.giftnote` for `.giftcard`;
+`.mygifts` `.giftlog` `.gifthistory` for `.giftbox`.
+
+You can reply to a message instead of mentioning someone — the quoted author becomes the
+recipient. Amounts accept `1k`, `2.5m`, `3b`, `1t`, `all` and plain numbers with commas.
+The ceiling is 1 trillion coins per gift, the same as the bomb table, and self-gifting is
+refused.
+
+Coins go through `utils/economy.js` `transfer()`, so `.balance`, `.daily`, `.bet` and
+`.pay` all see the same wallet. Items are moved between the two users' `inventory` maps:
+one is removed from the sender and added to the receiver, and the sender is told how many
+are left. If they own none, the reply points at `.buy <item>`.
+
+`.giftcard` asks the Ladybug API (`https://lbapis.opik.net`, `X-API-Key` from
+`LB_API_KEY`) for `/v1/cards/quote` with the message as the quote and the sender's name as
+the author, and uses the recipient's profile picture as the card art when one is
+available. If the API is unreachable or returns something that is not an image, the card
+is sent as formatted text instead, so the gift never silently disappears.
+
+The ledger lives in `database/gifts.json`, keyed by chat and capped at the last 40 entries
+per chat. `.giftbox` reads it to show sent and received totals plus the most recent six of
+each.
+
+`.gift` and `.gifts` used to be aliases of the festive `.giftidea` command; those aliases
+now belong to the gifting system and `.giftidea` keeps `.giftideas`.

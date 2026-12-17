@@ -105,7 +105,7 @@ cmds.push({ name: 'xmasquote', aliases: ['carol', 'festivequote'], category: 'fe
   async execute(s, m, a, extra) { extra.reply(`🎄✨ ${F.pick(QUOTES)}`); } });
 
 cmds.push({
-  name: 'giftidea', aliases: ['gift', 'gifts'], category: 'festive', description: 'Gift ideas by budget (low, mid, high)', usage: '.giftidea low|mid|high',
+  name: 'giftidea', aliases: ['giftideas'], category: 'festive', description: 'Gift ideas by budget (low, mid, high)', usage: '.giftidea low|mid|high',
   async execute(sock, msg, args, extra) {
     const k = String(args[0] || '').toLowerCase();
     const tier = ['low', 'mid', 'high'].includes(k) ? k : null;
