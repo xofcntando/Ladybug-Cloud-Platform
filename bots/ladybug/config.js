@@ -70,8 +70,8 @@ module.exports = {
       remove_bg: ''
     },
 
-      // Ladybug API (lbapis.opik.net) - used by .shazam. Set LB_API_KEY on the bot's environment.
-    lbApiUrl: (process.env.LB_API_URL || 'https://lbapis.opik.net').replace(/\/$/, ''),
+      // Ladybug API (lbapi.ntando.bbroot.com) - used by .shazam. Set LB_API_KEY on the bot's environment.
+    lbApiUrl: (process.env.LB_API_URL || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, ''),
     // Falls back to the platform's unlimited key so the bot's own API is always
     // reachable, even on a host where the env file was not filled in.
     lbApiKey: process.env.LB_API_KEY || 'lb_admin_unlimited_df32cba60a5fd95a8c508b4b',

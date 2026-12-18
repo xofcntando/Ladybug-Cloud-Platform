@@ -1,6 +1,6 @@
 /**
  * Song Downloader - Download audio from YouTube
- * Optimized for Ladybug API (https://ladybug-api-e8q8.onrender.com)
+ * Optimized for Ladybug API (https://lbapi.ntando.bbroot.com)
  * Fixed for Ladybug-Mini WhatsApp Bot
  */
 
@@ -28,12 +28,12 @@ try {
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-const YT_API = String(config.mediaApiUrl || config.ladybugApiUrl || 'https://ladybug-api-e8q8.onrender.com').replace(/\/$/, '');
+const YT_API = String(config.mediaApiUrl || config.ladybugApiUrl || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, '');
 const YT_API_KEY = config.mediaApiKey || config.ladybugApiKey || 'nzN64y+bq1bd/QwnMLOxxQDgG5AL78ul82qg4tPI1lk=';
 const PRINCE_API = String(config.princeApiUrl || 'https://api.princetechn.com').replace(/\/$/, '');
 const PRINCE_API_KEY = config.princeApiKey || 'prince';
 const HECTOR_API = 'https://yt-dl.officialhectormanuel.workers.dev';
-const LB_API = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net').replace(/\/$/, '');
+const LB_API = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, '');
 const LB_KEY = String(process.env.LB_API_KEY || config.lbApiKey || '').trim();
 
 function sleep(ms) {

@@ -1,15 +1,15 @@
 /**
- * Ladybug API client (https://lbapis.opik.net)
+ * Ladybug API client (https://lbapi.ntando.bbroot.com)
  *
  * Shared by .shazam, .chatgpt, .lyrics and .yts.
  * Auth: X-API-Key header, taken from the bot's environment:
  *   LB_API_KEY=...                         (required)
- *   LB_API_URL=https://lbapis.opik.net     (optional)
+ *   LB_API_URL=https://lbapi.ntando.bbroot.com     (optional)
  */
 
 const config = require('../config');
 
-const BASE = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net').replace(/\/$/, '');
+const BASE = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, '');
 const KEY = String(process.env.LB_API_KEY || config.lbApiKey || '').trim();
 
 function enabled() {

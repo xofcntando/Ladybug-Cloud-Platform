@@ -26,7 +26,7 @@ const { SHOP, transfer, getUserData, updateUser, fmtCoins } = economy;
 const DATA_DIR = process.env.BOT_DATA_DIR || path.join(__dirname, '..', '..', 'database');
 const LEDGER_PATH = path.join(DATA_DIR, 'gifts.json');
 
-const LB_BASE = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net').replace(/\/$/, '');
+const LB_BASE = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, '');
 const LB_KEY = String(
   process.env.LB_API_KEY ||
     config.lbApiKey ||

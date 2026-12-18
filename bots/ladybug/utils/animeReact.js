@@ -10,7 +10,7 @@
  * files stay one-liners and every reaction behaves identically.
  *
  * The API base and key are resolved from the environment first, because the
- * reaction pack lives on lbapis.opik.net while older image commands still point
+ * reaction pack lives on lbapi.ntando.bbroot.com while older image commands still point
  * at config.ladybugApiUrl.
  */
 
@@ -21,7 +21,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const API_URL = String(
-  process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net'
+  process.env.LB_API_URL || config.lbApiUrl || 'https://lbapi.ntando.bbroot.com'
 ).replace(/\/$/, '');
 
 const API_KEY = String(

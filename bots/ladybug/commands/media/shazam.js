@@ -6,13 +6,13 @@
  *   .shazam <url>           identify from a public audio/video link
  *   .shazam status          is the Shazam service configured?
  *
- * Talks to the Ladybug API (https://lbapis.opik.net):
+ * Talks to the Ladybug API (https://lbapi.ntando.bbroot.com):
  *   POST /v1/shazam/recognize   multipart: file | url, retries, start
  *   GET  /v1/shazam/status
  * Auth: X-API-Key header.
  *
  * Configure on the bot's environment:
- *   LB_API_URL=https://lbapis.opik.net   (default)
+ *   LB_API_URL=https://lbapi.ntando.bbroot.com   (default)
  *   LB_API_KEY=...                       (required)
  */
 
@@ -24,7 +24,7 @@ const config = require('../../config');
 const theme = require('../../utils/ladybugTheme');
 const { getTempDir, deleteTempFiles } = require('../../utils/tempManager');
 
-const API_URL = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net').replace(/\/$/, '');
+const API_URL = String(process.env.LB_API_URL || config.lbApiUrl || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, '');
 const API_KEY = String(process.env.LB_API_KEY || config.lbApiKey || '').trim();
 
 const MAX_INPUT_BYTES = 50 * 1024 * 1024; // refuse to download anything bigger

@@ -21,7 +21,7 @@ const config = require('../../config');
 const theme = require('../../utils/ladybugTheme');
 
 const API_URL = String(
-  process.env.LB_API_URL || config.lbApiUrl || 'https://lbapis.opik.net'
+  process.env.LB_API_URL || config.lbApiUrl || 'https://lbapi.ntando.bbroot.com'
 ).replace(/\/$/, '');
 
 const API_KEY = String(

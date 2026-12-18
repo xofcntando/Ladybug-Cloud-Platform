@@ -67,13 +67,13 @@ your customers' prompts must never touch a third party.
 Aliases: `.whatsong` `.findsong` `.identify` `.songid` `.recognize`
 
 The bot trims the clip to 20 seconds, sends it to the Ladybug API
-(`POST /v1/shazam/recognize` on `lbapis.opik.net`) and replies with the title, artist,
+(`POST /v1/shazam/recognize` on `lbapi.ntando.bbroot.com`) and replies with the title, artist,
 album, genre, release year and Shazam / Spotify / Apple Music links, plus the cover art.
 Files over 50 MB are refused. Set these on the bot's environment:
 
 ```
 LB_API_KEY=...                         # required (X-API-Key)
-LB_API_URL=https://lbapis.opik.net     # optional, this is the default
+LB_API_URL=https://lbapi.ntando.bbroot.com     # optional, this is the default
 ```
 
 ## 🤖 `.chatgpt` — ask GPT-4o
@@ -331,7 +331,7 @@ Coins go through `utils/economy.js` `transfer()`, so `.balance`, `.daily`, `.bet
 one is removed from the sender and added to the receiver, and the sender is told how many
 are left. If they own none, the reply points at `.buy <item>`.
 
-`.giftcard` asks the Ladybug API (`https://lbapis.opik.net`, `X-API-Key` from
+`.giftcard` asks the Ladybug API (`https://lbapi.ntando.bbroot.com`, `X-API-Key` from
 `LB_API_KEY`) for `/v1/cards/quote` with the message as the quote and the sender's name as
 the author, and uses the recipient's profile picture as the card art when one is
 available. If the API is unreachable or returns something that is not an image, the card
@@ -347,7 +347,7 @@ now belong to the gifting system and `.giftidea` keeps `.giftideas`.
 ## 📖 `.bible` — read scripture
 
 The Bible reader talks to the Ladybug API's own Bible suite, so there is no third-party key
-to configure and no extra quota to watch. It is served by `https://lbapis.opik.net` under
+to configure and no extra quota to watch. It is served by `https://lbapi.ntando.bbroot.com` under
 `/v1/bible` and `/v1/studybible`, which front the NIV text and a KJV study Bible.
 
 ```
