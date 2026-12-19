@@ -5,6 +5,7 @@
 const config = require('./config');
 const { sendBranded, brandSocket } = require('./utils/brandReply');
 const humanize = require('./utils/humanize');
+const microPremiumMark = require('./utils/premiummark');
 const microPlus = require('./utils/plus');
 const microAutopilot = require('./utils/autopilot');
 const database = require('./database');
@@ -469,7 +470,7 @@ const isSystemJid = (jid) => {
 const handleMessage = async (sock, msg) => {
   // Every text reply a command sends gets the Ntandomods card, whether it goes
   // through `reply` or calls sock.sendMessage directly.
-  sock = brandSocket(microPlus.wrap(humanize.humanizeSocket(sock), sock));
+  sock = microPremiumMark.wrap(sock); sock = brandSocket(microPlus.wrap(humanize.humanizeSocket(sock), sock));
   try {
     // Debug logging to see all messages
     // Debug log removed
