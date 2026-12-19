@@ -404,6 +404,8 @@ function quickReplies(list) {
  * null when buttons are not available so the caller can send a plain card.
  */
 async function sendWithButtons(sock, jid, msg, text, list, image) {
+  return null; // buttons disabled: menus are always plain text
+  /* eslint-disable no-unreachable */
   let mod;
   try {
     mod = require('gifted-btns');
@@ -498,8 +500,8 @@ async function sendHome(sock, msg, extra, commands, categories, ordered, page = 
   const safePage = Math.max(0, Math.min(page, pages.length - 1));
   const text = homeText(commands, categories, ordered, safePage);
 
-  let sent = await sendWithButtons(sock, extra.from, msg, text, HOME_BUTTONS, localMenuImage());
-  if (!sent) sent = await sendCard(sock, msg, extra, text);
+  // Plain text card only: no buttons, so every WhatsApp client shows the menu.
+  const sent = await sendCard(sock, msg, extra, text);
   const msgId = sent?.key?.id || msg?.key?.id || null;
 
   remember(extra.from, { mode: 'home', ordered, page: safePage, msgId });
@@ -508,11 +510,8 @@ async function sendHome(sock, msg, extra, commands, categories, ordered, page = 
 
 async function sendCategory(sock, msg, extra, key, categories, ordered) {
   const text = categoryText(key, categories);
-  // Long sections are split by sendCard; only short ones can carry buttons.
-  let sent = text.length <= 900
-    ? await sendWithButtons(sock, extra.from, msg, text, SECTION_BUTTONS, null)
-    : null;
-  if (!sent) sent = await sendCard(sock, msg, extra, text);
+  // Plain text card only: no buttons.
+  const sent = await sendCard(sock, msg, extra, text);
   const msgId = sent?.key?.id || msg?.key?.id || null;
 
   remember(extra.from, { mode: 'category', key, ordered, page: 0, msgId });
