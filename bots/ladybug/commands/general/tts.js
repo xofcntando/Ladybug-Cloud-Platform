@@ -45,11 +45,22 @@ module.exports = {
         mimetype = 'audio/mpeg';
       }
 
-      await sock.sendMessage(chatId, {
-        audio: audioBuffer,
-        mimetype,
-        ptt: true
-      }, { quoted: msg });
+      // Try voice note, then normal audio, then a document, then a text notice so a
+      // client that rejects one shape still displays the result.
+      const attempts = [
+        { audio: audioBuffer, mimetype, ptt: true },
+        { audio: audioBuffer, mimetype, ptt: false },
+        { document: audioBuffer, mimetype, fileName: 'speech.mp3' },
+      ];
+      let sent = false;
+      let lastErr = null;
+      for (const payload of attempts) {
+        try { await sock.sendMessage(chatId, payload, { quoted: msg }); sent = true; break; }
+        catch (e) { lastErr = e; }
+      }
+      if (!sent) {
+        await extra.reply(`🔊 Could not play the voice note here (${(lastErr && lastErr.message) || 'send failed'}).`);
+      }
 
       await extra.react('✅');
 
