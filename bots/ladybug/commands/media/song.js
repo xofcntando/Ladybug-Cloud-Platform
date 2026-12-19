@@ -15,15 +15,7 @@ const config = require('../../config');
 const guard = require('../../utils/dlGuard');
 const theme = require('../../utils/ladybugTheme');
 
-// gifted-btns is optional: never let a missing module break the downloader.
-let sendButtons = null;
-let sendInteractiveMessage = null;
-try {
-  ({ sendButtons, sendInteractiveMessage } = require('gifted-btns'));
-} catch {
-  sendButtons = null;
-  sendInteractiveMessage = null;
-}
+// Buttons removed: all prompts are plain text.
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -388,30 +380,16 @@ const pendingPicks = new Map(); // "chat:sender" -> { video, at }
 const PICK_TTL_MS = 10 * 60 * 1000;
 
 async function sendPickButtons(sock, chatId, msg, caption, thumbnail) {
-  const buttons = [
-    { id: 'song_pick_audio', text: '🎵 Audio' },
-    { id: 'song_pick_document', text: '📄 Document' },
-    { id: 'song_pick_voice', text: '🎤 Voice note' },
-  ];
-  const text = `${caption}\n\nHow do you want it?`;
+  // Plain text only: no buttons. The user replies with .song audio|doc|voice <name>.
+  const text = `${caption}\n\n*Choose how to receive it:*\n1. 🎵 Audio — \`.song audio <name>\`\n2. 📄 Document — \`.song doc <name>\`\n3. 🎤 Voice note — \`.song voice <name>\``;
   try {
-    if (sendInteractiveMessage) {
-      const base = { text, footer: 'Tap an option', interactiveButtons: buttons.map((b) => ({
-        name: 'quick_reply',
-        buttonParamsJson: JSON.stringify({ display_text: b.text, id: b.id }),
-      })) };
-      if (thumbnail) base.image = { url: thumbnail };
-      await sendInteractiveMessage(sock, chatId, base, { quoted: msg });
-      return true;
-    }
-    if (sendButtons) {
-      await sendButtons(sock, chatId, { title: '', text, footer: 'Tap an option', buttons }, { quoted: msg });
-      return true;
-    }
+    if (thumbnail && /^https?:\/\//i.test(thumbnail)) await sock.sendMessage(chatId, { image: { url: thumbnail }, caption: text }, { quoted: msg });
+    else await sock.sendMessage(chatId, { text }, { quoted: msg });
+    return true;
   } catch (e) {
-    console.log('[song] pick buttons failed:', e.message);
+    console.log('[song] pick text failed:', e.message);
+    return false;
   }
-  return false;
 }
 
 /** Send the audio, falling back to a document if WhatsApp rejects the audio payload. */
