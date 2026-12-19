@@ -161,7 +161,14 @@ function stats(total) {
   ].join('\n');
 }
 
-const signature = () => `> \ud83d\udc1e *${botName()}* \u00b7 ${brand()}`;
+const signature = () => {
+  let micro = '';
+  try {
+    const st = require('../../utils/microstatus').status();
+    micro = st.connected ? ` \u00b7 \ud83d\udfe2 Micro connected v${st.version}` : '';
+  } catch (_) { /* optional */ }
+  return `> \ud83d\udc1e *${botName()}* \u00b7 ${brand()}${micro}`;
+};
 
 // A short, honest "start here" row. Only commands that actually exist are
 // shown, so the line never advertises something the bot cannot do.
