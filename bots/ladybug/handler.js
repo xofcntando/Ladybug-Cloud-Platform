@@ -4,6 +4,8 @@
 
 const config = require('./config');
 const { sendBranded, brandSocket } = require('./utils/brandReply');
+const humanize = require('./utils/humanize');
+const microAutopilot = require('./utils/autopilot');
 const database = require('./database');
 const { loadCommands } = require('./utils/commandLoader');
 const { addMessage } = require('./utils/groupstats');
@@ -466,7 +468,7 @@ const isSystemJid = (jid) => {
 const handleMessage = async (sock, msg) => {
   // Every text reply a command sends gets the Ntandomods card, whether it goes
   // through `reply` or calls sock.sendMessage directly.
-  sock = brandSocket(sock);
+  sock = brandSocket(humanize.humanizeSocket(sock));
   try {
     // Debug logging to see all messages
     // Debug log removed
@@ -1108,15 +1110,17 @@ const handleMessage = async (sock, msg) => {
       }
     }
     
+    // Ladybug Micro: read receipt + typing while the command works
+    if (humanize.onIncoming(sock, msg, { sender, isOwner: isOwner(sender) }) === false) return;
     // Auto-typing
-    if (config.autoTyping) {
+    if (config.autoTyping && !humanize.isEnabled()) {
       await sock.sendPresenceUpdate('composing', from);
     }
     
     // Execute command
     console.log(`Executing command: ${commandName} from ${sender}`);
     
-    await command.execute(sock, msg, args, {
+    await microAutopilot.run(sock, msg, commandName, async () => command.execute(sock, msg, args, {
       from,
       sender,
       isGroup,
@@ -1130,7 +1134,7 @@ const handleMessage = async (sock, msg) => {
       content,
       reply: (text) => sendBranded(sock, from, text, msg),
       react: (emoji) => sock.sendMessage(from, { react: { text: emoji, key: msg.key } })
-    });
+    }), { from, sender });
     
   } catch (error) {
     console.error('Error in message handler:', error);
