@@ -25,7 +25,7 @@ const path = require('path');
 const THUMB_PATH = path.join(__dirname, '..', 'assets', 'ntandomods-thumb.jpg');
 const BRAND_TITLE = 'Ntandomods';
 const BRAND_BODY = 'Ladybug Mini \u00b7 beta';
-const BRAND_URL = 'https://github.com/xofcntando/Ladybug-Cloud-Platform';
+const BRAND_URL = 'https://microbug.ntando.bot.cd/';
 
 let cached;
 let loaded = false;
