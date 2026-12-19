@@ -15,14 +15,7 @@ const {
   getUserData,
 } = economy;
 const { withOwner, isButtonOwner, isGameButtonId } = require('../../utils/gameButtons');
-let sendButtons;
-let sendInteractiveMessage;
-try {
-  ({ sendButtons, sendInteractiveMessage } = require('gifted-btns'));
-} catch {
-  sendButtons = null;
-  sendInteractiveMessage = null;
-}
+// Buttons removed: bomb modes are plain text.
 
 const gameState = new Map();
 
@@ -388,57 +381,8 @@ async function sendModeSelection(sock, extra, msg, amount) {
     };
   });
 
-  if (typeof sendInteractiveMessage === 'function') {
-    try {
-      return await sendInteractiveMessage(
-        sock,
-        extra.from,
-        {
-          text,
-          footer: `Use ${p}bet <amount> again to restart`,
-          interactiveButtons: [
-            {
-              name: 'single_select',
-              buttonParamsJson: JSON.stringify({
-                title: 'Choose Bomb Mode',
-                sections: [
-                  {
-                    title: extremeOnly
-                      ? '1 Mine (70× / 30×)'
-                      : high
-                        ? 'High risk + 1 Mine'
-                        : 'Bomb Modes',
-                    rows,
-                  },
-                ],
-              }),
-            },
-          ],
-        },
-        { quoted: msg }
-      );
-    } catch (e) {
-      console.error('[bomb] sendInteractiveMessage failed:', e.message);
-    }
-  }
-  if (typeof sendButtons === 'function') {
-    try {
-      return await sendButtons(
-        sock,
-        extra.from,
-        {
-          title: '',
-          text,
-          footer: `Use ${p}bet <amount> again to restart`,
-          buttons: rows.map((r) => ({ id: r.id, text: r.title })),
-        },
-        { quoted: msg }
-      );
-    } catch (e) {
-      console.error('[bomb] sendButtons failed:', e.message);
-    }
-  }
-  return await sock.sendMessage(extra.from, { text }, { quoted: msg });
+  // Plain text only: no buttons or lists, so every client shows the modes.
+  return await sock.sendMessage(extra.from, { text: plainText }, { quoted: msg });
 }
 
 async function startBombRound(sock, msg, extra, sender, bet, mode, turn = null) {
