@@ -20,6 +20,7 @@ try { console.log('[web-bridge] hook:', installer.ensureWebBridge()); } catch (e
 try { console.log('[custom-commands] hook:', installer.ensureCustomCommands()); } catch (e) { console.error('[custom-commands] hook failed:', e.message); }
 try { console.log('[festive] pack:', installer.ensureFestive()); } catch (e) { console.error('[festive] pack failed:', e.message); }
 try { console.log('[session-fix] hook:', installer.ensureSessionFix()); } catch (e) { console.error('[session-fix] hook failed:', e.message); }
+try { console.log('[micro] hook:', installer.ensureMicro()); } catch (e) { console.error('[micro] hook failed:', e.message); }
 const sessiongen = require('./lib/sessiongen');
 const parental = require('./lib/parental');
 const bizguard = require('./lib/bizguard');
