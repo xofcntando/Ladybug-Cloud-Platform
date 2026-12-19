@@ -426,8 +426,13 @@ async function sendWithButtons(sock, jid, msg, text, list, image) {
   const variants = image ? [{ ...base, image }, base] : [base];
   for (const payload of variants) {
     try {
-      const sent = await send(sock, jid, payload, { quoted: msg });
-      if (sent) return sent;
+      // A button message that never gets a key was not delivered: fall back to the plain card.
+      const sent = await Promise.race([
+        Promise.resolve(send(sock, jid, payload, { quoted: msg })),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('button send timed out')), 8000)),
+      ]);
+      if (sent && sent.key && sent.key.id) return sent;
+      if (sent && !sent.key) console.error('[menu] button send returned no key, falling back to plain card');
     } catch (e) {
       console.error('[menu] button send failed, retrying plain:', e.message);
     }
