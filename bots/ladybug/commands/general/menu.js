@@ -24,8 +24,8 @@ const STATE_TTL = 10 * 60 * 1000;
 
 /* ------------------------------------------------------------------ design */
 
-const RULE = '\u2500'.repeat(26);
-const HEAVY = '\u2501'.repeat(26);
+const RULE = '\u2500'.repeat(12);
+const HEAVY = '\u2501'.repeat(12);
 
 /** Open-ended card top. Closed rules read as boxes; open ones always align. */
 const cardTop = () => `\u256d${RULE}`;
@@ -143,21 +143,51 @@ const totalCommands = (categories) => Object.values(categories).reduce((n, list)
 
 /* ------------------------------------------------------------------- cards */
 
+// Visible column width: emoji and CJK count as 2, markdown markers count as 0,
+// so every line stays inside a phone-width WhatsApp bubble and never wraps.
+function vwidth(str) {
+  const plain = String(str || '').replace(/[*_~`]/g, '');
+  let n = 0;
+  for (const ch of plain) n += (ch.codePointAt(0) > 0x2e7f ? 2 : 1);
+  return n;
+}
+function fit(str, max = 30) {
+  const s = String(str || '');
+  if (vwidth(s) <= max) return s;
+  let out = '';
+  for (const ch of s) {
+    if (vwidth(out + ch) > max - 1) break;
+    out += ch;
+  }
+  return out.replace(/[*_~`]+$/, '').trimEnd() + '…';
+}
+function wrapWords(words, max = 30, sep = '  ') {
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? cur + sep + w : w;
+    if (cur && vwidth(next) > max) { lines.push(cur); cur = w; } else cur = next;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+
 /** The masthead every view shares. */
 function masthead() {
   return [
-    cardTop(),
-    `\u2502 \ud83d\udc1e *${String(botName()).toUpperCase()}*`,
-    `\u2502 _beta channel \u00b7 ${BOT_VERSION}_`,
-    cardFoot(),
+    `\u256d\u2500 \ud83d\udc1e *${fit(String(botName()).toUpperCase(), 22)}*`,
+    `\u2502 _beta \u00b7 ${BOT_VERSION}_`,
   ].join('\n');
 }
 
-/** The stat row: prefix, command count, uptime, owner. */
+/** The stat rows: one fact per line so nothing wraps. */
 function stats(total) {
   return [
-    `\u26a1 *Prefix* \`${prefix()}\`   \ud83d\udce6 *Commands* \`${total}\``,
-    `\u23f1\ufe0f *Uptime* \`${uptime()}\`   \ud83d\udc51 *Owner* \`${owner()}\``,
+    `\u2502 \u26a1 Prefix: *${prefix()}*`,
+    `\u2502 \ud83d\udce6 Commands: *${total}*`,
+    `\u2502 \u23f1\ufe0f Uptime: *${uptime()}*`,
+    `\u2502 \ud83d\udc51 ${fit(owner(), 22)}`,
   ].join('\n');
 }
 
@@ -165,13 +195,11 @@ const signature = () => {
   let micro = '';
   try {
     const st = require('../../utils/microstatus').status();
-    micro = st.connected ? ` \u00b7 \ud83d\udfe2 Micro connected v${st.version}` : '';
+    micro = st.connected ? `\n> \ud83d\udfe2 Micro connected v${st.version}` : '';
   } catch (_) { /* optional */ }
   return `> \ud83d\udc1e *${botName()}* \u00b7 ${brand()}${micro}`;
 };
 
-// A short, honest "start here" row. Only commands that actually exist are
-// shown, so the line never advertises something the bot cannot do.
 const POPULAR = ['menu', 'ping', 'sticker', 'ai', 'play', 'song', 'daily', 'tagall', 'antilink', 'welcome', 'help'];
 
 function popularLine(commands) {
@@ -180,92 +208,76 @@ function popularLine(commands) {
     if (commands.has(name) && picked.length < 4) picked.push(`${prefix()}${name}`);
   }
   if (picked.length < 2) return '';
-  return `\u2726 *Start here*  ${picked.map((p) => `\`${p}\``).join('  ')}`;
+  const rows = wrapWords(picked, 30);
+  return `\u2726 *Start here*\n${rows.join('\n')}`;
 }
 
-/** Home card — every section, numbered, on one page when it fits. */
+/** Home card — sections numbered, one per line, compact so it never wraps. */
 function homeText(commands, categories, ordered, page = 0) {
   const pages = chunk(ordered, PER_PAGE);
   const safePage = Math.max(0, Math.min(page, pages.length - 1));
   const keys = pages[safePage] || [];
   const total = totalCommands(categories);
 
-  const lines = [masthead(), '', stats(total), ''];
+  const lines = [masthead(), stats(total), `\u2570${RULE}`, ''];
 
-  lines.push(blockTop('\u2756 *SECTIONS*'));
-  lines.push(bar());
+  lines.push(`\u25b0\u25b0 *SECTIONS*${safePage ? ` ${safePage + 1}/${pages.length}` : ''} \u25b0\u25b0`);
   keys.forEach((key, i) => {
     const m = meta(key);
     const count = commandsFor(key, categories).length;
     const num = String(safePage * PER_PAGE + i + 1).padStart(2, '0');
-    lines.push(bar(`*${num}*  ${m.emoji}  ${m.title}  \u00b7 ${count}`));
+    lines.push(`${num} ${m.emoji} ${fit(m.title, 16)} \u00b7 ${count}`);
   });
   if (safePage + 1 < pages.length) {
-    lines.push(bar(`*${String(keys.length + 1).padStart(2, '0')}*  \u27a1\ufe0f  More sections`));
+    lines.push(`${String(keys.length + 1).padStart(2, '0')} \u27a1\ufe0f More sections`);
   }
-  lines.push(blockFoot());
   lines.push('');
 
   const start = popularLine(commands);
-  if (start) {
-    lines.push(start);
-    lines.push('');
-  }
+  if (start) { lines.push(start); lines.push(''); }
 
-  lines.push(`\ud83d\udca1 _Reply to this message with a number_`);
-  lines.push(`_or type_ \`${prefix()}menu <section>\``);
-  lines.push('');
-  lines.push(`\`${prefix()}menu all\` \u00b7 \`${prefix()}menu beta\` \u00b7 \`${prefix()}menu search <term>\``);
+  lines.push('\ud83d\udca1 Reply a number');
+  lines.push(`\ud83d\udca1 ${prefix()}menu <section>`);
+  lines.push(`\ud83d\udca1 ${prefix()}menu all`);
   lines.push('');
   lines.push(signature());
-
   return lines.join('\n');
 }
 
-/** One section, every command, description on the same line. */
-function categoryText(key, categories) {  const list = commandsFor(key, categories);
+/** One section, one command per line, description clipped to fit. */
+function categoryText(key, categories) {
+  const list = commandsFor(key, categories);
   const m = meta(key);
-
   const lines = [
-    cardTop(),
-    `\u2502 ${m.emoji} *${String(m.title).toUpperCase()}*`,
-    `\u2502 _${list.length} command${list.length === 1 ? '' : 's'} \u00b7 prefix \`${prefix()}\`_`,
-    cardFoot(),
+    `\u256d\u2500 ${m.emoji} *${fit(String(m.title).toUpperCase(), 20)}*`,
+    `\u2502 \u26a1 ${prefix()}  \u00b7  ${list.length} command${list.length === 1 ? '' : 's'}`,
+    `\u2570${RULE}`,
     '',
-    blockTop('\u2756 *COMMANDS*'),
-    bar(),
   ];
-
   for (const c of list) {
-    const d = shortDesc(c.description || c.desc);
-    lines.push(bar(`\u26a1 *${prefix()}${c.name}*${d ? `\n\u2503    _${d}_` : ''}`));
+    const d = shortDesc(c.description || c.desc, 40);
+    lines.push(fit(`\u26a1 *${prefix()}${c.name}*${d ? ` \u2014 ${d}` : ''}`, 30));
   }
-
-  lines.push(blockFoot());
   lines.push('');
-  lines.push(`\ud83d\udca1 \`${prefix()}menu\` \u2014 all sections   \u00b7   \`${prefix()}menu all\` \u2014 full index`);
+  lines.push(`\ud83d\udca1 ${prefix()}menu \u2014 sections`);
+  lines.push(`\ud83d\udca1 ${prefix()}menu all \u2014 full list`);
   lines.push(signature());
-
   return lines.join('\n');
 }
 
-/** The full index: every section, every command name, no descriptions. */
+/** The full index: every section, commands wrapped to width. */
 function fullText(categories, ordered, total) {
-  const lines = [masthead(), '', stats(total), ''];
-
+  const lines = [masthead(), stats(total), `\u2570${RULE}`, ''];
   for (const key of ordered) {
     const list = commandsFor(key, categories);
     if (!list.length) continue;
     const m = meta(key);
-    lines.push(blockTop(`${m.emoji} *${String(m.title).toUpperCase()}* \u00b7 ${list.length}`));
-    lines.push(bar(list.map((c) => `${prefix()}${c.name}`).join('  ')));
-    lines.push(blockFoot());
+    lines.push(`\u25b0\u25b0 ${m.emoji} *${String(m.title).toUpperCase()}* \u00b7 ${list.length} \u25b0\u25b0`);
+    for (const row of wrapWords(list.map((c) => `${prefix()}${c.name}`), 30)) lines.push(row);
     lines.push('');
   }
-
-  lines.push(`\ud83d\udca1 \`${prefix()}menu <section>\` for descriptions`);
+  lines.push(`\ud83d\udca1 ${prefix()}menu <section>`);
   lines.push(signature());
-
   return lines.join('\n');
 }
 
@@ -274,48 +286,35 @@ function searchText(term, commands) {
   const q = String(term || '').toLowerCase().trim();
   const hits = [];
   const seen = new Set();
-
   for (const [name, cmd] of commands) {
     if (seen.has(cmd)) continue;
-    const hay = [name, cmd.name, ...(cmd.aliases || []), cmd.description || cmd.desc || '']
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
+    const hay = [name, cmd.name, ...(cmd.aliases || []), cmd.description || cmd.desc || ''].filter(Boolean).join(' ').toLowerCase();
     if (!hay.includes(q)) continue;
     seen.add(cmd);
     hits.push(cmd);
   }
-
   hits.sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
   const lines = [
-    cardTop(),
-    `\u2502 \ud83d\udd0e *SEARCH*`,
-    `\u2502 _\u201c${term}\u201d \u00b7 ${hits.length} match${hits.length === 1 ? '' : 'es'}_`,
-    cardFoot(),
+    `\u256d\u2500 \ud83d\udd0e *SEARCH*`,
+    `\u2502 _${fit(term, 22)} \u00b7 ${hits.length} match${hits.length === 1 ? '' : 'es'}_`,
+    `\u2570${RULE}`,
     '',
   ];
-
   if (!hits.length) {
-    lines.push(`No command matches *${term}*.`);
+    lines.push(`No command matches *${fit(term, 20)}*.`);
     lines.push('');
-    lines.push(`Try \`${prefix()}menu\` to browse the sections.`);
-    lines.push('');
+    lines.push(`\ud83d\udca1 ${prefix()}menu \u2014 sections`);
     lines.push(signature());
     return lines.join('\n');
   }
-
-  lines.push(blockTop('\u2756 *RESULTS*'));
-  lines.push(bar());
   for (const c of hits.slice(0, 40)) {
-    const d = shortDesc(c.description || c.desc);
-    lines.push(bar(`\u26a1 *${prefix()}${c.name}*${d ? ` \u2014 ${d}` : ''}`));
+    const d = shortDesc(c.description || c.desc, 40);
+    lines.push(fit(`\u26a1 *${prefix()}${c.name}*${d ? ` \u2014 ${d}` : ''}`, 30));
   }
-  if (hits.length > 40) lines.push(bar(`_+${hits.length - 40} more\u2026 narrow your search_`));
-  lines.push(blockFoot());
+  if (hits.length > 40) lines.push(`_+${hits.length - 40} more_`);
   lines.push('');
   lines.push(signature());
-
   return lines.join('\n');
 }
 
