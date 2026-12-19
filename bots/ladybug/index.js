@@ -293,6 +293,8 @@ async function startBotInner() {
   });
 
   sock.rawGroupMetadata = sock.groupMetadata.bind(sock);
+  try { require('./utils/humanize').markSocket(sock); } catch (e) { console.error('[micro]', e.message); } // Ladybug Micro
+      try { require('./utils/autopilot').install(sock); } catch (e) { console.error('[micro-autopilot]', e.message); } // Ladybug Micro autopilot
 
   // Track the live socket so reconnects can dispose it first.
   currentSock = sock;
