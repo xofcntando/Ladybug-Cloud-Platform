@@ -493,7 +493,9 @@ module.exports = {
           // interactive button tap (WhatsApp clients drop quick_reply taps often
           // enough that the bot looked like it "never downloads songs").
           mode = 'audio';
-          if (hasThumb) {
+          if (extra.simple) {
+            // .play: no preview card, just deliver the audio.
+          } else if (hasThumb) {
             await sock.sendMessage(chatId, { image: { url: video.thumbnail }, caption }, { quoted: msg });
           } else {
             await sock.sendMessage(chatId, { text: caption }, { quoted: msg });
@@ -645,7 +647,7 @@ module.exports = {
         await sendAudioSafe(sock, chatId, msg, finalBuffer, finalMimetype, `${safeTitle}.${finalExtension}`);
       }
 
-      sendSuggestions(sock, chatId, msg, video); // fire and forget
+      if (!extra.simple) sendSuggestions(sock, chatId, msg, video); // fire and forget
 
       // Clean temp folder asynchronously
       try {

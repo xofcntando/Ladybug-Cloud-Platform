@@ -51,6 +51,8 @@ module.exports = {
 
     const target = wantsVideo ? video : song;
     // Both downloaders read args as a plain list, so hand the cleaned query back.
-    return target.execute(sock, msg, [query], extra || { from: chatId, reply });
+    // Audio is "simple": no preview card, no follow-up suggestions, just the song.
+    const passExtra = { ...(extra || { from: chatId, reply }), simple: !wantsVideo };
+    return target.execute(sock, msg, [query], passExtra);
   },
 };
