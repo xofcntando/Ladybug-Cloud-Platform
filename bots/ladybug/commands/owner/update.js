@@ -149,10 +149,22 @@ module.exports = {
 
   async execute(sock, msg, args, extra) {
     const chatId = msg.key.remoteJid;
-    const zipUrl = (args[0] || config.updateZipUrl || process.env.UPDATE_ZIP_URL || '').trim();
+    // Only an explicit URL (or UPDATE_ZIP_URL) switches to the old ZIP updater. The built-in
+    // upstream ZIP overwrote our own code with the original Ladybug-Mini files, so it is no longer the default.
+    const zipUrl = (args[0] || process.env.UPDATE_ZIP_URL || '').trim();
 
     if (!zipUrl) {
-      return extra.reply('❌ No update URL configured. Set updateZipUrl in config.js or pass a URL: `.update <zip_url>`');
+      try {
+        await run('git rev-parse --is-inside-work-tree');
+        await extra.reply('🔄 Updating from GitHub…');
+        const out = (await run('git pull --ff-only')).trim();
+        const same = /already up to date/i.test(out);
+        await sock.sendMessage(chatId, { text: same ? '✅ Already on the latest version.' : '✅ Updated. Restarting…' }, { quoted: msg });
+        if (!same) setTimeout(() => process.exit(0), 500);
+      } catch (error) {
+        await sock.sendMessage(chatId, { text: '❌ Could not update from GitHub. Restart the server from the panel to pull the latest code.' }, { quoted: msg });
+      }
+      return;
     }
 
     try {
