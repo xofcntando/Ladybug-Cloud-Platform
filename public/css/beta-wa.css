@@ -1,0 +1,75 @@
+/* =====================================================================
+   Ladybug Cloud - BETA WhatsApp console skin  ·  v1.4.0-beta.2
+   Loaded after beta.css / beta-experience.css. Visual only: no layout,
+   no behaviour. Everything is scoped to .wa-app so nothing else changes.
+   Glass headers, amber/violet hairline, soft rounded rows, pill composer,
+   gradient outgoing bubbles, slim scrollbars and a BETA chip.
+   ===================================================================== */
+.wa-app {
+  --wa-hairline: linear-gradient(90deg, #f59e0b 0%, #fbbf24 18%, #a78bfa 46%, #8b5cf6 72%, #6d28d9 100%);
+  --wa-glass: rgba(20, 12, 43, .78);
+  --wa-glow: 0 0 0 3px rgba(139, 92, 246, .28);
+  background:
+    radial-gradient(900px 500px at 8% -10%, rgba(139, 92, 246, .16), transparent 60%),
+    radial-gradient(700px 420px at 100% 110%, rgba(245, 158, 11, .07), transparent 60%),
+    var(--wa-bg);
+}
+.wa-app::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--wa-hairline); z-index: 90; pointer-events: none; }
+.wa-app[data-theme="light"] { --wa-glass: rgba(247, 243, 255, .85); background: var(--wa-bg); }
+
+/* rail */
+.wa-app .wa-rail { background: linear-gradient(180deg, #120a2c, #0c0722); border-right: 1px solid var(--wa-line); }
+.wa-app[data-theme="light"] .wa-rail { background: var(--wa-rail); }
+.wa-app .wa-rail-btn { border-radius: 14px; transition: background .15s, color .15s, transform .15s; }
+.wa-app .wa-rail-btn:hover { background: rgba(139, 92, 246, .16); color: var(--wa-text); transform: translateY(-1px); }
+.wa-app .wa-rail-btn.on { background: rgba(139, 92, 246, .22); color: #c4b5fd; box-shadow: inset 3px 0 0 #f59e0b; }
+
+/* glass headers + BETA chip */
+.wa-app .wa-side-head, .wa-app .wa-top { background: var(--wa-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--wa-line); }
+.wa-app .wa-brand b::after {
+  content: "BETA"; margin-left: 8px; padding: 2px 7px; border-radius: 999px; vertical-align: 2px;
+  font: 800 .6rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .12em;
+  color: #1a1200; background: linear-gradient(135deg, #fbbf24, #f59e0b);
+}
+.wa-app .wa-brand small { color: var(--wa-muted); }
+
+/* search + tabs */
+.wa-app .wa-searchbar input, .wa-app .wa-searchbar .wa-search { border-radius: 14px; background: var(--wa-panel-2); border: 1px solid var(--wa-line); transition: border-color .15s, box-shadow .15s; }
+.wa-app .wa-searchbar input:focus, .wa-app .wa-searchbar .wa-search:focus-within { border-color: #8b5cf6; box-shadow: var(--wa-glow); outline: 0; }
+.wa-app .wa-tabs [data-tab] { border-radius: 999px; transition: background .15s, color .15s; }
+.wa-app .wa-tabs [data-tab].on { background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #fff; }
+
+/* chat list rows */
+.wa-app .wa-chat { margin: 2px 8px; border-radius: 14px; border-bottom: 0; transition: background .15s; }
+.wa-app .wa-chat:hover { background: rgba(139, 92, 246, .10); }
+.wa-app .wa-chat.active { background: linear-gradient(90deg, rgba(139, 92, 246, .26), rgba(139, 92, 246, .10)); box-shadow: inset 3px 0 0 #f59e0b; }
+.wa-app .wa-avatar { box-shadow: 0 0 0 2px rgba(139, 92, 246, .35); }
+.wa-app .wa-badge { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1a1200; font-weight: 800; }
+
+/* thread + bubbles */
+.wa-app .wa-msg { border-radius: 16px; box-shadow: 0 6px 18px -12px rgba(0, 0, 0, .8); }
+.wa-app .wa-msg.me, .wa-app .wa-msg.out { border-bottom-right-radius: 5px; box-shadow: 0 10px 24px -14px rgba(139, 92, 246, .9); }
+.wa-app .wa-msg.in { border-bottom-left-radius: 5px; border: 1px solid var(--wa-line); }
+.wa-app .wa-day { background: var(--wa-glass); border: 1px solid var(--wa-line); color: var(--wa-muted); }
+
+/* composer */
+.wa-app .wa-compose { background: var(--wa-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--wa-line); }
+.wa-app .wa-compose textarea { background: var(--wa-panel-2); border: 1px solid var(--wa-line); border-radius: 22px; padding: 10px 16px; transition: border-color .15s, box-shadow .15s; }
+.wa-app .wa-compose textarea:focus { border-color: #8b5cf6; box-shadow: var(--wa-glow); }
+.wa-app .wa-send { border-radius: 50%; box-shadow: 0 10px 24px -10px rgba(139, 92, 246, .95); transition: transform .15s; }
+.wa-app .wa-send:hover { transform: scale(1.06); }
+
+/* sheets / dialogs opened from the console */
+.wa-app .wa-modal, .wa-app .wa-dialog, .wa-app .wa-sheet { border: 1px solid var(--wa-line); border-radius: 20px; background: var(--wa-glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+
+/* scrollbars + focus */
+.wa-app * { scrollbar-width: thin; scrollbar-color: rgba(139, 92, 246, .45) transparent; }
+.wa-app *::-webkit-scrollbar { width: 8px; height: 8px; }
+.wa-app *::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, .45); border-radius: 8px; }
+.wa-app :focus-visible { outline: 2px solid #f59e0b; outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .wa-app .wa-chat { margin: 1px 4px; }
+  .wa-app .wa-brand b::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .wa-app * { transition: none !important; } }

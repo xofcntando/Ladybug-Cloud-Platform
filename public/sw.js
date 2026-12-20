@@ -7,7 +7,7 @@
      abort the whole install (the old code used addAll(), which is all-or-nothing).
    - Every page module in public/js is listed below; keep this list in sync with index.html.
 */
-const VERSION = 'ladybug-v40-beta';
+const VERSION = 'ladybug-v41-beta';
 
 const SHELL = [
   '/',
@@ -20,6 +20,7 @@ const SHELL = [
   '/css/waonly.css',
   '/css/beta.css',
   '/css/beta-experience.css',
+  '/css/beta-wa.css',
   '/js/waonly.js',
   '/js/waoffline.js',
   '/manifest.webmanifest',
