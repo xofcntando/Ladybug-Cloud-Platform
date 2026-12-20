@@ -2,13 +2,15 @@
  * Download guard: one download per user at a time, short-lived link cache,
  * and helpers for the API's "queue is full" (503) responses.
  */
-const active = new Set();
+const active = new Map(); // key -> time it was taken
+const LOCK_TTL_MS = 3 * 60 * 1000; // a hung download must never block the user for good
 const cache = new Map(); // key -> { value, at }
 const CACHE_TTL_MS = 8 * 60 * 1000; // API files live ~10 min (MEDIA_TTL_MINUTES)
 
 function acquire(key) {
-  if (active.has(key)) return false;
-  active.add(key);
+  const at = active.get(key);
+  if (at && Date.now() - at < LOCK_TTL_MS) return false;
+  active.set(key, Date.now());
   return true;
 }
 

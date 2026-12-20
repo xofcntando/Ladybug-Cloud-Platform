@@ -317,13 +317,14 @@ async function hectorSongDownload(url, attempts = 2) {
 /**
  * Buffer fetcher with stream/decompress support
  */
-async function fetchAudioBuffer(audioUrl, headers, attempts = 3) {
+async function fetchAudioBuffer(audioUrl, headers, attempts = 2) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const audioResponse = await axios.get(audioUrl, {
         responseType: 'arraybuffer',
-        timeout: 120000,
+        timeout: 30000,
+        signal: AbortSignal.timeout(70000), // hard cap: a trickling download can no longer hang forever
         maxContentLength: Infinity,
         maxBodyLength: Infinity,
         decompress: true,
