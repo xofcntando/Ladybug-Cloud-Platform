@@ -124,8 +124,14 @@
         var q = list[i];
         return nativeFetch(q.url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q.body) })
           .then(function (res) {
-            if (res.status >= 500) throw new TypeError('server down');
-            sent += 1;           // sent, or rejected for good (4xx): either way it leaves the queue
+            // Keep the message queued when the server is down (5xx), the bot is not running yet (409)
+            // or we hit the rate limit (429). Only a final rejection, or a message older than 6 hours,
+            // leaves the queue - never silently drop a message the user believes was sent.
+            if (res.status >= 500 || res.status === 409 || res.status === 429) {
+              if (Date.now() - (q.ts || 0) > 6 * 3600 * 1000) { list[i] = null; return next(i + 1); }
+              throw new TypeError('not deliverable yet');
+            }
+            sent += 1;           // sent, or rejected for good (other 4xx): it leaves the queue
             list[i] = null;
             return next(i + 1);
           });
