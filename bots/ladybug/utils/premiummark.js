@@ -98,7 +98,7 @@ const THEMES = {
 };
 
 const DEFAULTS = {
-  pmEnabled: true,
+  pmEnabled: false, // simple by default: turn on with .micro mark on
   pmTheme: 'premium',
   pmTitle: '',
   pmTagline: 'Premium AI \u00b7 Verified',
