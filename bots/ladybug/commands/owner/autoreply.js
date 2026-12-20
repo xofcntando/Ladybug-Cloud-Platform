@@ -11,21 +11,20 @@ const database = require('../../database');
 
 function statusText(chatId, isGroup) {
   const global = database.getGlobalSettings();
-  const lines = [`╭───「 🤖 *AUTO-REPLY AI* 」───╮`];
-  lines.push(`│ 💬 *Direct messages:* ${global.chatbotAutoDM ? '🟢 On' : '❌ Off'}`);
+  const lines = ['*Auto-reply*'];
+  lines.push(`💬 *Direct messages:* ${global.chatbotAutoDM ? '🟢 On' : '❌ Off'}`);
 
   if (isGroup) {
     const g = database.getGroupSettings(chatId);
     const mode = g.chatbotAuto ? '🟢 Auto (every message)' : g.chatbot ? '🟡 Mention only' : '❌ Off';
-    lines.push(`│ 👥 *This group:* ${mode}`);
+    lines.push(`👥 *This group:* ${mode}`);
   }
 
-  lines.push(`╰━━━━━━━━━━━━━━━╯`, '');
+  lines.push('');
   lines.push(`*.autoreply on* — reply to every DM`);
   lines.push(`*.autoreply off* — stop DM replies`);
   if (isGroup) lines.push(`*.chatbot auto* — reply to every group message`);
-  lines.push('', `💡 ${config.prefix}ai <question> — ask once instead`);
-  lines.push(`> 🐞 *${config.botName}* • ${config.brand || 'Ntandomods'}`);
+  lines.push('', `${config.prefix}ai <question> - ask once instead`);
   return lines.join('\n');
 }
 
