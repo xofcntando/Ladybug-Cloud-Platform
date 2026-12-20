@@ -4,6 +4,7 @@ Ladybug Mini now ships in **simple mode**. The long menu (sections, numbers, "re
 
 - `.menu` (also `.help`) prints one short plain list.
 - Only the commands people use are loaded: music and video downloads, AI chat and pictures, stickers, text to voice, translate, weather, calc, reminders, group admin tools and the owner settings.
+- Every reply uses one plain style: a bold title and `label: value` lines. No boxes, no frames, no signature footer, no link-preview brand card (`LADYBUG_BRAND=1` brings the card back).
 - Replies are plain: `.ping` answers `🏓 Pong! 3ms`.
 - The "Sent by Ladybug Mini" premium watermark is off by default (`.micro mark on` turns it back on).
 - Want the whole old library back (fun, games, economy, prank, anime...)? Set `LADYBUG_FULL=1` in the bot's environment variables and restart.

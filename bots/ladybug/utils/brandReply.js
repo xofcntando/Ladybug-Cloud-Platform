@@ -45,6 +45,7 @@ function thumbnail() {
 
 /** The externalAdReply block, or null when there is no thumbnail to show. */
 function adReply() {
+  if (process.env.LADYBUG_BRAND !== '1') return null; // simple mode: plain replies, no link-preview card
   const jpeg = thumbnail();
   if (!jpeg) return null;
   return {

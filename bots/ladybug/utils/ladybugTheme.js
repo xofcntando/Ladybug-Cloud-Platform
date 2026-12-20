@@ -46,7 +46,7 @@ const ICON = {
  * @returns {string}
  */
 function header(title) {
-  return `╭───「 ${BUG} *${String(title).toUpperCase()}* 」───╮`;
+  return `*${title}*`;
 }
 
 /**
@@ -55,30 +55,27 @@ function header(title) {
  * @returns {string}
  */
 function footer(note) {
-  let out = `╰${FRAME}╯`;
-  if (note) out += `\n${note}`;
-  out += `\n> ${BUG} *${config.botName || 'Ladybug Mini'}* • ${config.brand || 'Ntandomods'}`;
-  return out;
+  return note ? `\n${note}` : '';
 }
 
 /** A labelled row inside the box. */
 function row(icon, label, value) {
-  return `│ ${icon} *${label}:* ${value}`;
+  return `${icon ? icon + ' ' : ''}*${label}:* ${value}`;
 }
 
 /** A row with no label, just content. */
 function line(text) {
-  return `│ ${text}`;
+  return `${text}`;
 }
 
 /** Horizontal separator inside the box. */
 function divider() {
-  return `├${FRAME}┤`;
+  return '';
 }
 
 /** Empty spacer row. */
 function blank() {
-  return '│';
+  return '';
 }
 
 /**
@@ -177,7 +174,7 @@ function latencyVerdict(ms) {
 
 /** The full signature line, for commands that do not use a box. */
 function signature() {
-  return `> ${BUG} *${config.botName || 'Ladybug Mini'}* • ${config.brand || 'Ntandomods'}`;
+  return '';
 }
 
 module.exports = {
