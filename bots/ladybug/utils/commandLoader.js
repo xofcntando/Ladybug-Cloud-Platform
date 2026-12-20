@@ -38,7 +38,7 @@ function registerRpgCommands(commands) {
 /* Simple mode (default): Ladybug Mini loads only the commands people actually use.
    Set LADYBUG_FULL=1 on the bot to bring the whole library (fun, games, economy, prank...) back. */
 const SIMPLE_COMMANDS = new Set([
-  'general/ping', 'general/menu', 'general/sticker', 'general/take', 'general/tts',
+  'general/ping', 'general/menu', 'general/help', 'general/list', 'general/sticker', 'general/take', 'general/tts',
   'general/translate', 'general/qr', 'general/viewonce', 'general/vv2', 'general/owner', 'general/uptime',
   'general/getpp', 'general/define', 'general/wiki', 'general/ssweb',
   'ai/ai', 'ai/chatgpt', 'ai/img',

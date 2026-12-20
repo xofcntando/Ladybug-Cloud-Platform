@@ -2,7 +2,7 @@
 
 Ladybug Mini now ships in **simple mode**. The long menu (sections, numbers, "reply a number", 369 commands) is gone.
 
-- `.menu` (also `.help`) prints one short plain list.
+- `.menu` keeps the classic category list, but only shows the commands that are loaded.
 - Only the commands people use are loaded: music and video downloads, AI chat and pictures, stickers, text to voice, translate, weather, calc, reminders, group admin tools and the owner settings.
 - Every reply uses one plain style: a bold title and `label: value` lines. No boxes, no frames, no signature footer, no link-preview brand card (`LADYBUG_BRAND=1` brings the card back).
 - Replies are plain: `.ping` answers `🏓 Pong! 3ms`.
