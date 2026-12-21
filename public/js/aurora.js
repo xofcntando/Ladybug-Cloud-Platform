@@ -27,16 +27,24 @@
     if (typeof toast === 'function') return window.toast(m, k);
   };
   var api = function (p, o) {
-    return fetch(p, {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
+    var opts = {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
       method: (o && o.method) || 'GET',
-    }).then(function (r) {
+    };
+    if (o && o.body) opts.body = JSON.stringify(o.body);
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(p, opts).then(function (r) {
       return r.json().then(function (d) {
         if (!r.ok) throw new Error((d && d.error) || 'Request failed (' + r.status + ')');
         return d;
       });
-    });
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') throw new Error('Request timed out');
+      throw e;
+    }).finally(function () { if (timer) clearTimeout(timer); });
   };
 
   var PREFS_KEY = 'lb_aurora_prefs';
