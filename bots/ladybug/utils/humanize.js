@@ -167,4 +167,26 @@ function attach(sock) {
   return sock;
 }
 core.attach = attach;
+
+/* Messages flagged `__noSplit` (menus, command indexes) go out as ONE message:
+   the burst splitter is skipped so command names are never cut in half and the
+   signature is not repeated on every chunk. The flag is removed before sending. */
+const _humanizeSocket = core.humanizeSocket;
+function humanizeSocket(sock) {
+  const paced = _humanizeSocket(sock);
+  if (!paced || paced.__lbNoSplit || typeof paced.sendMessage !== 'function') return paced;
+  const wrapped = Object.create(paced);
+  wrapped.sendMessage = (jid, content, options) => {
+    if (content && typeof content === 'object' && content.__noSplit) {
+      const clean = { ...content };
+      delete clean.__noSplit;
+      return sock.sendMessage(jid, clean, options);
+    }
+    return paced.sendMessage(jid, content, options);
+  };
+  Object.defineProperty(wrapped, '__lbNoSplit', { value: true, enumerable: false });
+  return wrapped;
+}
+core.humanizeSocket = humanizeSocket;
+
 module.exports = core;
