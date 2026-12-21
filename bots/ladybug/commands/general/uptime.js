@@ -5,6 +5,7 @@
 
 const config = require('../../config');
 const theme = require('../../utils/ladybugTheme');
+const { loadCommands } = require('../../utils/commandLoader');
 
 /** Turn a boot timestamp into a readable date. */
 function formatSince(startMs) {
@@ -27,6 +28,8 @@ module.exports = {
       const seconds = process.uptime();
       const startedAt = Date.now() - seconds * 1000;
       const mem = process.memoryUsage();
+      let commandCount = 0;
+      try { commandCount = loadCommands().size; } catch (_) { /* optional */ }
 
       // Health is a friendly read on how long the bug has been flying without
       // a restart: fresh boots look "rested", long runs look "weathered".
@@ -38,15 +41,18 @@ module.exports = {
       else if (hours < 72) health = { pct: 85, mood: 'Long flight, still strong', icon: '💪' };
       else health = { pct: 78, mood: 'Veteran of the garden', icon: '🏅' };
 
+      const heapPct = mem.heapTotal ? Math.round((mem.heapUsed / mem.heapTotal) * 100) : 0;
       let text = `${theme.header('Uptime')}\n`;
       text += `${theme.row(theme.ICON.robot, 'Bot', config.botName || 'Ladybug Mini')}\n`;
-      text += `${theme.row(theme.ICON.dna, 'Version', '2.0.0')}\n`;
+      text += `${theme.row(theme.ICON.dna, 'Version', '2.1.0')}\n`;
       text += `${theme.row(theme.ICON.clock, 'Awake for', `*${theme.humanDuration(seconds)}*`)}\n`;
       text += `${theme.row(theme.ICON.sparkle, 'Since', formatSince(startedAt))}\n`;
       text += `${theme.divider()}\n`;
       text += `${theme.row(theme.ICON.leaf, 'Health', theme.bar(health.pct, 100))}\n`;
       text += `${theme.row(health.icon, 'Mood', health.mood)}\n`;
-      text += `${theme.row(theme.ICON.ram, 'Memory', theme.humanBytes(mem.rss))}\n`;
+      text += `${theme.row(theme.ICON.ram, 'Memory', `${theme.humanBytes(mem.rss)} · heap ${heapPct}%`)}\n`;
+      text += `${theme.row(theme.ICON.chart, 'Commands', `${commandCount} loaded · prefix ${config.prefix || '.'}`)}\n`;
+      text += `${theme.row(theme.ICON.cpu, 'Runtime', `Node ${process.version}`)}\n`;
       text += theme.footer();
 
       await extra.reply(text);
