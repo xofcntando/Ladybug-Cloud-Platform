@@ -46,7 +46,7 @@ const ICON = {
  * @returns {string}
  */
 function header(title) {
-  return `*${title}*`;
+  return `*${String(title == null ? '' : title).toUpperCase()}*`;
 }
 
 /**
@@ -174,7 +174,7 @@ function latencyVerdict(ms) {
 
 /** The full signature line, for commands that do not use a box. */
 function signature() {
-  return '';
+  return '— 🐞 Ladybug Mini';
 }
 
 module.exports = {
