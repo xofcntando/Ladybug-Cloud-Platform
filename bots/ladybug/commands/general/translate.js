@@ -89,11 +89,32 @@ const siputzxTranslate = async (text, lang) => {
 
 const PROVIDERS = [googleTranslate, myMemoryTranslate, siputzxTranslate, dreadTranslate];
 
+// Short in-memory cache: repeated translations of the same phrase (common in
+// groups) skip all network calls.
+const cache = new Map();
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_MAX = 200;
+const MAX_INPUT = 4000;
+
+function cacheKey(text, lang) {
+  return `${lang}\u0000${text}`;
+}
+
 const translateWithFallback = async (text, lang) => {
+  const key = cacheKey(text, lang);
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return { ...hit.value, cached: true };
+
   const errors = [];
   for (const provider of PROVIDERS) {
     try {
-      return await provider(text, lang);
+      const result = await provider(text, lang);
+      cache.set(key, { value: result, at: Date.now() });
+      if (cache.size > CACHE_MAX) {
+        const oldest = cache.keys().next().value;
+        cache.delete(oldest);
+      }
+      return result;
     } catch (e) {
       errors.push(e.message);
     }
@@ -102,6 +123,9 @@ const translateWithFallback = async (text, lang) => {
 };
 
 module.exports = {
+  resolveLang,
+  translateWithFallback,
+  cache,
   name: 'translate',
   aliases: ['tr', 'trt', 'trans'],
   category: 'general',
@@ -147,6 +171,10 @@ module.exports = {
         }
       }
 
+      if (text.length > MAX_INPUT) {
+        return reply(`❌ That text is too long (${text.length} chars). Please translate up to ${MAX_INPUT} characters at a time.`);
+      }
+
       if (!text) {
         return reply(
           '🌐 *TRANSLATOR*\n\n' +
@@ -167,14 +195,14 @@ module.exports = {
 
       await reply('🔄 Translating...');
 
-      const { text: translated, provider } = await translateWithFallback(text, lang);
+      const { text: translated, provider, cached } = await translateWithFallback(text, lang);
 
       const out =
         '🌐 *Translation*\n\n' +
         `📝 *Original:* ${text.length > 500 ? text.slice(0, 500) + '…' : text}\n` +
         `🔤 *Translated:* ${translated}\n` +
         `🌍 *Language:* ${lang.toUpperCase()}\n` +
-        `⚙️ *Provider:* ${provider}`;
+        `⚙️ *Provider:* ${provider}${cached ? ' (cached)' : ''}`;
 
       return reply(out);
     } catch (error) {
