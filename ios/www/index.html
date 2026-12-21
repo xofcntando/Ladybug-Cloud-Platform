@@ -4,26 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ladybug Cloud Beta</title>
-<meta name="theme-color" content="#0b0618">
+<meta name="theme-color" content="#070810">
 <style>
-  :root{--ink:#0b0618;--text:#f1ecff;--muted:#b3a3dc;--faint:#8574b8}
+  :root{--bg:#070810;--text:#eef0f8;--muted:#9aa1b8;--faint:#6e768f;--brand:#6366f1;--brand-hi:#818cf8;--cyan:#22d3ee}
+  @media (prefers-color-scheme: light){
+    :root{--bg:#f6f7fb;--text:#0f1220;--muted:#59627a;--faint:#7b8398}
+  }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
   body{
     display:grid;place-items:center;padding:28px;text-align:center;color:var(--text);
-    background-color:var(--ink);
+    background-color:var(--bg);
     background-image:
-      radial-gradient(900px 520px at 80% -12%,rgba(139,92,246,.28),transparent 62%),
-      radial-gradient(700px 420px at -6% 8%,rgba(245,158,11,.10),transparent 58%),
-      radial-gradient(600px 600px at 50% 118%,rgba(109,40,217,.20),transparent 60%);
+      radial-gradient(900px 520px at 80% -12%,rgba(99,102,241,.22),transparent 62%),
+      radial-gradient(700px 420px at -6% 8%,rgba(34,211,238,.10),transparent 58%),
+      radial-gradient(600px 600px at 50% 118%,rgba(139,92,246,.14),transparent 60%);
     font:15px/1.55 -apple-system,'Instrument Sans',system-ui;
     -webkit-font-smoothing:antialiased;
   }
-  body::before{content:'';position:fixed;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,#f59e0b,#fbbf24 16%,#a78bfa 44%,#8b5cf6 70%,#6d28d9)}
+  body::before{content:'';position:fixed;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,#6366f1,#8b5cf6 42%,#22d3ee)}
   .mark{
-    width:58px;height:58px;margin:0 auto 16px;display:grid;place-items:center;border-radius:17px;font-size:26px;
-    background:linear-gradient(135deg,rgba(251,191,36,.24),rgba(139,92,246,.26));
-    border:1px solid rgba(167,139,250,.3);
+    width:58px;height:58px;margin:0 auto 16px;display:grid;place-items:center;border-radius:16px;font-size:26px;
+    background:linear-gradient(135deg,rgba(129,140,248,.24),rgba(99,102,241,.14));
+    border:1px solid rgba(129,140,248,.32);
     animation:breathe 2.6s cubic-bezier(.2,.8,.25,1) infinite;
   }
   @keyframes breathe{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.94);opacity:.75}}
@@ -32,15 +35,14 @@
     font:800 10px/1.7 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;
     color:#1a1200;background:linear-gradient(135deg,#fbbf24,#f59e0b 60%,#d97706);
   }
-  h1{margin:10px 0 6px;font:800 21px/1.25 -apple-system,'Bricolage Grotesque',system-ui;letter-spacing:-.03em}
+  h1{margin:10px 0 6px;font:700 21px/1.25 -apple-system,'Instrument Sans',system-ui;letter-spacing:-.03em}
   p{margin:0;color:var(--muted);font-size:13.5px}
-  .bar{width:180px;height:3px;margin:18px auto 0;border-radius:99px;background:rgba(167,139,250,.18);overflow:hidden}
-  .bar i{display:block;width:40%;height:100%;border-radius:99px;background:linear-gradient(90deg,#fbbf24,#a78bfa);animation:slide 1.4s cubic-bezier(.2,.8,.25,1) infinite}
+  .bar{width:180px;height:3px;margin:18px auto 0;border-radius:99px;background:rgba(129,140,248,.18);overflow:hidden}
+  .bar i{display:block;width:40%;height:100%;border-radius:99px;background:linear-gradient(90deg,#818cf8,#22d3ee);animation:slide 1.4s cubic-bezier(.2,.8,.25,1) infinite}
   @keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(320%)}}
   .foot{margin-top:16px;font:500 10.5px/1.5 ui-monospace,monospace;color:var(--faint)}
   @media (prefers-reduced-motion:reduce){.mark,.bar i{animation:none}}
 </style>
-<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>
 </head>
 <body>
   <div>
