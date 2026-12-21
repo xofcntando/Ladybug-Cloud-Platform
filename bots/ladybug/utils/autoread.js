@@ -1,32 +1,28 @@
 /**
  * AutoRead config - read messages immediately when received
- * Owner-only feature. Stored in database/autoread.json
+ * Owner-only feature. Stored in $BOT_DATA_DIR/autoread.json (fallback: database/autoread.json)
  */
 
-const fs = require('fs');
 const path = require('path');
+const jsonStore = require('./jsonStore');
 
-const DB_PATH = path.join(__dirname, '../database');
+const DB_PATH = process.env.BOT_DATA_DIR || path.join(__dirname, '../database');
 const AUTOREAD_FILE = path.join(DB_PATH, 'autoread.json');
 
 function load() {
   try {
-    if (fs.existsSync(AUTOREAD_FILE)) {
-      const data = JSON.parse(fs.readFileSync(AUTOREAD_FILE, 'utf8'));
-      return data.enabled === true;
-    }
+    const data = jsonStore.read(AUTOREAD_FILE, {}, { ttl: 5000 });
+    if (typeof data.enabled === 'boolean') return data.enabled;
+    return null;
   } catch (e) {
     console.error('[autoread] load error:', e.message);
+    return null;
   }
-  return null; // null = use config.autoRead
 }
 
 function save(enabled) {
   try {
-    if (!fs.existsSync(DB_PATH)) {
-      fs.mkdirSync(DB_PATH, { recursive: true });
-    }
-    fs.writeFileSync(AUTOREAD_FILE, JSON.stringify({ enabled }, null, 2), 'utf8');
+    jsonStore.write(AUTOREAD_FILE, { enabled: !!enabled });
     return true;
   } catch (e) {
     console.error('[autoread] save error:', e.message);
