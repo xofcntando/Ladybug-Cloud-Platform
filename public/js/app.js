@@ -201,6 +201,7 @@ function walletHTML(b) {
       ${autoClaim}
       ${slots}
       ${payRow}
+      <div data-lb-social-block></div>
       ${log ? `<details class="coin-log"><summary>Recent activity</summary>${log}</details>` : ''}
     </div>
   </div>`;
@@ -214,6 +215,7 @@ async function loadWallet() {
     state.billing = b;
     el.innerHTML = walletHTML(b);
     renderNavCoins();
+    if (window.LBSOCIAL) window.LBSOCIAL.refreshBlocks();
     const cb = $('#claimBtn');
     if (cb && !cb.disabled) cb.onclick = async () => {
       cb.disabled = true; cb.innerHTML = '<span class="spin"></span>';
@@ -367,6 +369,7 @@ async function navigate() {
   }
   const fn = routes[path] || renderLanding;
   await fn();
+  if (window.LBSOCIAL) window.LBSOCIAL.sync(state.user);
   if (path === '/pricing' && $('#pricing')) $('#pricing').scrollIntoView();
   else window.scrollTo(0, 0);
 }
@@ -808,6 +811,7 @@ async function renderLanding() {
 
   <footer class="footer">
     <div class="wrap">
+      <div style="width:100%" data-lb-social-block></div>
       <span><b>Ladybug Cloud</b> by Ntandomods INC &middot; <a href="#/developers">Developers &amp; API</a> &middot; <a href="#/terms">Terms &amp; Conditions</a></span>
       <span>Not affiliated with WhatsApp Inc. Use at your own risk.</span>
     </div>
@@ -1052,6 +1056,7 @@ function bindAuth(mode) {
       if (mode === 'register') { try { localStorage.removeItem('lb_ref'); } catch (e) { /* ignore */ } }
       toast(mode === 'login' ? 'Welcome back!' : 'Account created!');
       location.hash = '#/dashboard';
+      if (window.LBSOCIAL) window.LBSOCIAL.afterAuth();
     } catch (ex) {
       err.textContent = ex.message;
       err.className = 'alert alert-error show';
@@ -1107,6 +1112,7 @@ function renderTwoFactorStep(r) {
       await api('/api/auth/login/2fa', { method: 'POST', body });
       toast('Welcome back!');
       location.hash = '#/dashboard';
+      if (window.LBSOCIAL) window.LBSOCIAL.afterAuth();
     } catch (ex) {
       err.textContent = ex.message;
       err.className = 'alert alert-error show';
