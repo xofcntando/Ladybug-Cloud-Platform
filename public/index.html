@@ -8,8 +8,8 @@
   <link rel="icon" href="/img/favicon.png" sizes="64x64" />
   <link rel="icon" href="/img/logo-mark.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#0b0618" />
-  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#070810" />
+  <meta name="color-scheme" content="dark light" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Ladybug" />
@@ -18,6 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;600;700;800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>(function(){try{if(localStorage.getItem('lb_ui_theme')==='light')document.documentElement.setAttribute('data-lb-theme','light');}catch(e){}})();</script>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="/css/console-pro.css" />
   <link rel="stylesheet" href="/css/parental.css" />
@@ -28,6 +29,7 @@
   <link rel="stylesheet" href="/css/beta.css" />
   <link rel="stylesheet" href="/css/beta-experience.css" />
   <link rel="stylesheet" href="/css/beta-wa.css" />
+  <link rel="stylesheet" href="/css/redesign.css" />
   <script>window.LB_BUILD = "v1.4.0-beta.1+2026-12-17";</script>
   <script src="/js/theme.js"></script>
   <script src="/js/waonly.js"></script>
@@ -42,6 +44,7 @@
       <span>Ladybug Cloud <em class="beta-tag">Beta</em><small>by Ntandomods &middot; v1.4.0-beta.1</small></span>
     </a>
     <div class="nav-spacer"></div>
+    <button class="lb-theme-toggle" id="lbThemeToggle" type="button" title="Switch colour mode" aria-label="Switch colour mode">&#9728;</button>
     <div class="nav-links" id="navLinks"></div>
   </div>
 </nav>
@@ -97,5 +100,6 @@
 <script src="/js/appplus.js"></script>
 <script src="/js/pwa.js"></script>
 <script src="/js/beta-experience.js"></script>
+<script src="/js/redesign.js"></script>
 </body>
 </html>
