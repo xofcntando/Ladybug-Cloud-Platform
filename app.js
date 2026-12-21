@@ -74,7 +74,15 @@ const PRO_BOT_LIMIT = parseInt(process.env.PRO_BOT_LIMIT || '10', 10);
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(securityHeaders);
-app.use(compression());
+app.use(compression({
+  threshold: 1024,
+  level: 6,
+  filter: (req, res) => {
+    // Skip already-compressed binary payloads (APK, images) and tiny responses.
+    if (/^\/(?:download|downloads)\//.test(req.path)) return false;
+    return compression.filter(req, res);
+  },
+}));
 const jsonSmall = express.json({ limit: '2mb' });
 const jsonBig = express.json({ limit: '13mb' }); // photos / files sent from the WhatsApp client (8 MB file = ~11 MB as base64)
 app.use((req, res, next) => (/\/web\/(sendmedia|sendvoice|status\/post)$/.test(req.path) ? jsonBig : jsonSmall)(req, res, next));
@@ -1492,9 +1500,20 @@ function referralTick() {
  * 24h uptime series, 14-day activity series, alerts and usage. Nothing here
  * writes, and no session id or env value is ever included.
  */
+const _insightsCache = new Map();
 app.get('/api/insights', requireAuth, (req, res) => {
   try {
-    res.json(insights.overview(req.user));
+    const key = String(req.user.id || req.user.username || '');
+    const hit = _insightsCache.get(key);
+    if (hit && Date.now() - hit.at < 3000) {
+      res.setHeader('X-LB-Cache', 'hit');
+      return res.json(hit.data);
+    }
+    const data = insights.overview(req.user);
+    if (_insightsCache.size > 500) _insightsCache.clear();
+    _insightsCache.set(key, { at: Date.now(), data });
+    res.setHeader('X-LB-Cache', 'miss');
+    res.json(data);
   } catch (e) {
     console.error('[insights]', e.message);
     res.status(500).json({ error: 'Could not build insights right now.' });
@@ -3336,7 +3355,21 @@ app.post('/api/admin/disk/clean', requireAdmin, (req, res) => {
   try { res.json(diskCleaner.clean({ force: true })); } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  etag: true,
+  lastModified: true,
+  setHeaders(res, filePath) {
+    if (filePath.includes(`${path.sep}img${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+    } else if (/\.(?:css|js|mjs|webmanifest)$/.test(filePath)) {
+      // Unversioned shell assets revalidate so deploys are picked up immediately;
+      // the service worker serves cached copies instantly in the meantime.
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    } else if (filePath.includes(`${path.sep}fonts${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+}));
 
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
@@ -3349,6 +3382,10 @@ const server = app.listen(PORT, () => {
   console.log(`   Admin: ${ADMIN_USERNAME}`);
   console.log(`   Bot code installed: ${installer.getState().installed ? 'yes' : 'no'}`);
 });
+// Keep idle connections alive across requests (and above common proxy timeouts).
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+server.maxRequestsPerSocket = 0;
 
 // Resume bots that were running before a restart. On ephemeral filesystems the
 // bot's node_modules may be gone, so make sure they exist first.
