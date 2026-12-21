@@ -57,45 +57,47 @@
 <div class="toast" id="toast"></div>
 
 <script src="/js/notify.js"></script>
-<script src="/js/wa-extras.js"></script>
-<script src="/js/wa-accounts.js"></script>
-<script src="/js/wa-rich.js"></script>
-<script src="/js/wa-labels.js"></script>
-<script src="/js/wa-gallery.js"></script>
-<script src="/js/wa-contacts.js"></script>
-<script src="/js/wa-groups.js"></script>
-<script src="/js/wa-undo.js"></script>
-<script src="/js/wa-radar.js"></script>
-<script src="/js/wa-status.js"></script>
-<script src="/js/wa-channels.js"></script>
-<script src="/js/wa-auto.js"></script>
-<script src="/js/wa-ai.js"></script>
-<script src="/js/wa-flows.js"></script>
-  <script src="/js/wa-brain.js"></script>
-  <script src="/js/wa-pause.js"></script>
-<script src="/js/wa-ratings.js"></script>
-<script src="/js/wa-agent.js"></script>
-  <script src="/js/wa-bizagent.js"></script>
-<script src="/js/wa-digest.js"></script>
-<script src="/js/wa-announce.js"></script>
-<script src="/js/wa-icons.js"></script>
-<script src="/js/wa-crm.js"></script>
-<script src="/js/wa-translate.js"></script>
-<script src="/js/wa-pro.js"></script>
-<script src="/js/wa-features.js"></script>
+<!-- Long-tail modules: declared here (so they stay in sync with sw.js) and loaded on demand by lazy-load.js -->
+<script type="text/x-lazy-module" data-src="/js/wa-extras.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-accounts.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-rich.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-labels.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-gallery.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-contacts.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-groups.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-undo.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-radar.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-status.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-channels.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-auto.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-ai.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-flows.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-brain.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-pause.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-ratings.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-agent.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-bizagent.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-digest.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-announce.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-icons.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-crm.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-translate.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-pro.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-features.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-snippets.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-commands.js" data-group="web"></script>
+<script type="text/x-lazy-module" data-src="/js/wa-plans.js" data-group="web,dashboard,plans"></script>
+<script type="text/x-lazy-module" data-src="/js/parental.js" data-group="parental,business"></script>
+<script type="text/x-lazy-module" data-src="/js/bizguard.js" data-group="business"></script>
+<script type="text/x-lazy-module" data-src="/js/lb-hub.js" data-group="hub"></script>
+<script type="text/x-lazy-module" data-src="/js/lb-security.js" data-group="security"></script>
 <script src="/js/terms.js"></script>
 <script src="/js/activity.js"></script>
 <script src="/js/palette.js"></script>
 <script src="/js/aurora.js"></script>
 <script src="/js/roadmap.js"></script>
+<script src="/js/lazy-load.js"></script>
 <script src="/js/app.js"></script>
-<script src="/js/parental.js"></script>
-<script src="/js/bizguard.js"></script>
-<script src="/js/wa-plans.js"></script>
-<script src="/js/lb-hub.js"></script>
-<script src="/js/lb-security.js"></script>
-<script src="/js/wa-snippets.js"></script>
-<script src="/js/wa-commands.js"></script>
 <script src="/js/appmode.js"></script>
 <script src="/js/appplus.js"></script>
 <script src="/js/pwa.js"></script>
