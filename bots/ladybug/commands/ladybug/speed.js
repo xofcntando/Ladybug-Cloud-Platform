@@ -14,14 +14,15 @@ module.exports = {
 
   async execute(sock, msg, args, extra) {
     try {
+      const wanted = Math.max(2, Math.min(5, parseInt(args && args[0], 10) || 3));
       const sent = await extra.reply(`${theme.ICON.bug} *Warming up the wings...*`);
       const samples = [];
 
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < wanted; i += 1) {
         const t0 = Date.now();
         await sock.sendMessage(
           extra.from,
-          { text: `${theme.ICON.bug} *Sample ${i + 1}/3...*`, edit: sent.key },
+          { text: `${theme.ICON.bug} *Sample ${i + 1}/${wanted}...*`, edit: sent.key },
           { quoted: msg }
         );
         samples.push(Date.now() - t0);
