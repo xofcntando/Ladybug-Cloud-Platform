@@ -291,7 +291,9 @@
   /* The PWA "Install app" pill also lives bottom-right. When it is on screen the
      feedback button steps up above it instead of hiding underneath it. */
   function stackFab(node) {
+    var queued = false;
     var check = function () {
+      queued = false;
       var pill = document.querySelector('.pwa-install');
       /* fixed-position elements have no offsetParent, so measure the box */
       var visible = false;
@@ -302,24 +304,31 @@
       }
       node.classList.toggle('bx-fab-stacked', !!visible);
     };
-    check();
-    var tries = 0;
-    var t = setInterval(function () { check(); if (++tries > 20) clearInterval(t); }, 400);
+    var schedule = function () {
+      if (queued) return;
+      queued = true;
+      if (window.requestAnimationFrame) requestAnimationFrame(check);
+      else setTimeout(check, 16);
+    };
+    schedule();
+    setTimeout(schedule, 700);
     if (window.MutationObserver) {
       try {
-        new MutationObserver(check).observe(document.body, { childList: true, subtree: true });
+        new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
       } catch (e) {}
     }
   }
 
   /* ------------------------------------------------------------- bootstrap */
-  function boot() {
-    if (isChromeFree()) return;
+  function markAttrs() {
     var html = document.documentElement;
     html.setAttribute('data-beta', '1');
     html.setAttribute('data-beta-channel', CHANNEL);
     html.setAttribute('data-beta-version', VERSION);
+  }
 
+  function bootChrome() {
+    if (isChromeFree()) return;
     var bar = ribbon();
     if (bar) document.body.insertBefore(bar, document.body.firstChild);
     var f = fab();
@@ -327,8 +336,27 @@
     stackFab(f);
 
     var s = store(KEY_WELCOME);
-    if (!s.get()) setTimeout(function () { if (!isChromeFree()) openWelcome(true); }, 1100);
+    if (!s.get()) {
+      var open = function () { if (!isChromeFree()) openWelcome(true); };
+      if (window.requestIdleCallback) window.requestIdleCallback(open, { timeout: 2200 });
+      else setTimeout(open, 1200);
+    }
   }
+
+  function scheduleBoot() {
+    var run = function () {
+      if (window.requestIdleCallback) window.requestIdleCallback(bootChrome, { timeout: 900 });
+      else setTimeout(bootChrome, 60);
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', run, { once: true });
+    } else {
+      run();
+    }
+  }
+
+  // Cheap attribute marking happens immediately; DOM chrome waits for idle.
+  try { markAttrs(); } catch (e) {}
 
   window.LB_BETA = {
     __ready: true,
@@ -350,9 +378,5 @@
     }
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot, { once: true });
-  } else {
-    boot();
-  }
+  scheduleBoot();
 })();
