@@ -7,7 +7,7 @@
      abort the whole install (the old code used addAll(), which is all-or-nothing).
    - Every page module in public/js is listed below; keep this list in sync with index.html.
 */
-const VERSION = 'ladybug-v42-redesign';
+const VERSION = 'ladybug-v43-perf';
 
 const SHELL = [
   '/',
@@ -41,6 +41,7 @@ const SHELL = [
   '/img/icon-maskable-512.png',
   // core
   '/js/theme.js',
+  '/js/lazy-load.js',
   '/js/notify.js',
   '/js/terms.js',
   '/js/app.js',
@@ -125,22 +126,51 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return; // live data only
   if (url.pathname.startsWith('/download')) return; // the Android APK and its version file are never cached
 
+  function put(req, res) {
+    if (!res || !res.ok || res.type !== 'basic') return;
+    const copy = res.clone();
+    caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+  }
+
   // Pages: network first, fall back to the cached shell when offline
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).catch(() => caches.match('/')));
     return;
   }
 
-  // Static assets: network first (so deploys show up), cache as fallback
+  const path = url.pathname;
+  const isAsset = /\.(?:css|js|mjs|png|jpe?g|svg|webp|ico|woff2?)$/.test(path) || path === '/manifest.webmanifest';
+  const isImmutable = path.startsWith('/img/');
+
+  // Images and fonts are effectively immutable per deploy: cache-first.
+  if (isImmutable) {
+    e.respondWith(
+      caches.match(req).then((hit) =>
+        hit || fetch(req).then((res) => { put(req, res); return res; }).catch(() => hit || caches.match('/'))
+      )
+    );
+    return;
+  }
+
+  // App shell CSS/JS: stale-while-revalidate so the UI opens instantly and
+  // picks up the next deploy in the background.
+  if (isAsset) {
+    e.respondWith(
+      caches.match(req).then((hit) => {
+        const net = fetch(req)
+          .then((res) => { put(req, res); return res; })
+          .catch(() => null);
+        if (hit) return hit;
+        return net.then((res) => res || caches.match('/'));
+      })
+    );
+    return;
+  }
+
+  // Everything else same-origin: network first, cache as fallback.
   e.respondWith(
     fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
+      .then((res) => { put(req, res); return res; })
       .catch(() => caches.match(req).then((hit) => hit || caches.match('/')))
   );
 });
