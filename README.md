@@ -140,6 +140,35 @@ Full command reference, flags and environment variables: **[BOT_COMMANDS.md](BOT
 
 ---
 
+## 📣 Follow us — bonus coins for following Ntandomods
+
+On the first visit a lightweight gate asks the visitor to follow **Ntandomods** on
+Instagram, YouTube and TikTok. Each platform pays `SOCIAL_REWARD_COINS` bonus coins
+(default **15**, so **45** for all three), once per platform per account, forever.
+The three links live in one constant in `lib/social-rewards.js` (and mirrored in
+`public/js/social-gate.js`):
+
+- Instagram — https://www.instagram.com/ntandomodszw/
+- YouTube — https://www.youtube.com/@Ntandomods
+- TikTok — https://www.tiktok.com/@ntandomods
+
+**Honour-based reward:** the site cannot verify that a visitor actually followed
+an account. Opening the profile and pressing **I followed — claim** is an
+honour-based click-through; the server only records that the claim was made and
+credits the bonus coins. Rewards are stored on the user as
+`user.socialRewards = { instagram: { at, coins }, youtube: {...}, tiktok: {...} }`.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /api/social/rewards` | Lists the three platforms with `reward`, `claimed`, `claimedAt`, plus `totalEarned` and the current billing summary. Requires login. |
+| `POST /api/social/claim` | Body `{ platform }`. Validates the platform id, grants `SOCIAL_REWARD_COINS` via `billing.grantBonus`, records the claim, saves, and returns the updated rewards + coins. A duplicate returns `409` and never grants coins twice. Rate-limited. |
+
+The gate is skippable ("Skip for now" hides it for 24 hours) and never appears
+again for an account that has claimed all three. Guests can still open the links;
+their intended claims are remembered in `localStorage` and auto-claimed right after
+they log in or register. A permanent **Follow us** block in the landing footer and
+the wallet shows the links and which rewards are claimed.
+
 ## 📊 Plans, usage meters & invoices
 
 Four named plans sit on top of the coin/trial system, so nothing that already works changes — a plan is just a longer, bigger subscription.
