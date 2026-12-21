@@ -1,12 +1,13 @@
 /**
  * AFK (Away From Keyboard) — owner offline mode
- * Stored in database/afk.json; per-user notify tracking in memory
+ * Stored in $BOT_DATA_DIR/afk.json (fallback: database/afk.json).
+ * Cached in memory so the per-message AFK check does not touch the disk.
  */
 
-const fs = require('fs');
 const path = require('path');
+const jsonStore = require('./jsonStore');
 
-const DB_PATH = path.join(__dirname, '../database');
+const DB_PATH = process.env.BOT_DATA_DIR || path.join(__dirname, '../database');
 const AFK_FILE = path.join(DB_PATH, 'afk.json');
 
 const notifiedUsers = new Set();
@@ -16,21 +17,21 @@ const DEFAULT_MESSAGE =
 
 function loadState() {
   try {
-    if (fs.existsSync(AFK_FILE)) {
-      return JSON.parse(fs.readFileSync(AFK_FILE, 'utf8'));
-    }
+    const data = jsonStore.read(AFK_FILE, {}, { ttl: 5000 });
+    return {
+      enabled: data.enabled === true,
+      message: typeof data.message === 'string' && data.message.trim() ? data.message : DEFAULT_MESSAGE,
+      enabledAt: data.enabledAt || null,
+    };
   } catch (e) {
     console.error('[afk] load error:', e.message);
+    return { enabled: false, message: DEFAULT_MESSAGE };
   }
-  return { enabled: false, message: DEFAULT_MESSAGE };
 }
 
 function saveState(state) {
   try {
-    if (!fs.existsSync(DB_PATH)) {
-      fs.mkdirSync(DB_PATH, { recursive: true });
-    }
-    fs.writeFileSync(AFK_FILE, JSON.stringify(state, null, 2), 'utf8');
+    jsonStore.write(AFK_FILE, state);
     return true;
   } catch (e) {
     console.error('[afk] save error:', e.message);
@@ -47,8 +48,7 @@ function isEnabled() {
 }
 
 function getMessage() {
-  const state = loadState();
-  return state.message || DEFAULT_MESSAGE;
+  return loadState().message || DEFAULT_MESSAGE;
 }
 
 function setEnabled(enabled, customMessage) {
@@ -70,6 +70,10 @@ function shouldNotify(chatId, senderId) {
 
 function markNotified(chatId, senderId) {
   notifiedUsers.add(notifyKey(chatId, senderId));
+  if (notifiedUsers.size > 5000) {
+    const first = notifiedUsers.values().next().value;
+    notifiedUsers.delete(first);
+  }
 }
 
 module.exports = {
