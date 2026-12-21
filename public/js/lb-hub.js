@@ -354,7 +354,8 @@
   }
 
   window.addEventListener('hashchange', function () { setTimeout(autoPrompt, 1200); });
-  window.addEventListener('load', function () { setTimeout(autoPrompt, 1800); });
+  if (document.readyState === 'complete') setTimeout(autoPrompt, 1800);
+  else window.addEventListener('load', function () { setTimeout(autoPrompt, 1800); });
 
   /* ------------------------------------------------------------ admin tabs */
   function fmtDate(ts) { return ts ? new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '-'; }
