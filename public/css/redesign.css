@@ -1090,3 +1090,53 @@ html[data-lb-theme="light"] .brand img { box-shadow: 0 4px 14px -6px rgba(79, 70
   }
   .muted, p { color: #333 !important; }
 }
+
+
+/* =====================================================================
+   Performance pass (v1.4.0-beta.1)
+   ---------------------------------------------------------------------
+   - offscreen heavy sections skip layout/paint until scrolled near
+   - large glass surfaces drop backdrop-filter (nav/modals keep it)
+   - decorative animation stays on transform/opacity
+   ===================================================================== */
+.card,
+.bot-card,
+.os-card,
+.cmd-card,
+.bento-card,
+.step-card,
+.usecase,
+.act-item,
+.inbox-row,
+.status-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 140px;
+}
+.section,
+.os-section,
+.landing-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+.card,
+.panel,
+.compare,
+.wallet,
+.table-wrap,
+.bot-card,
+.os-card,
+.cmd-card,
+.bento-card,
+.bx-ribbon {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.nav,
+.modal,
+.modal-back,
+.pal-overlay {
+  --rd-blur: blur(10px) saturate(140%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .bot-card, .os-card, .cmd-card, .bento-card { content-visibility: visible; }
+}
