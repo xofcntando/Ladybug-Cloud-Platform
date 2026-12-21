@@ -26,6 +26,7 @@ const parental = require('./lib/parental');
 const bizguard = require('./lib/bizguard');
 const FileSessionStore = require('./lib/session-store');
 const billing = require('./lib/billing');
+const socialRewards = require('./lib/social-rewards');
 const plans = require('./lib/plans');
 const usage = require('./lib/usage');
 const snippets = require('./lib/snippets');
@@ -884,6 +885,29 @@ app.post('/api/coins/claim', requireAuth, (req, res) => {
   try { usage.record(req.user.id, 'claims', 1); } catch (e) { /* ignore */ }
   db.save();
   res.json({ ok: true, ...r, billing: billing.summary(req.user) });
+});
+
+// Follow-us rewards: one bonus-coin reward per social platform per account, forever.
+const socialClaimLimiter = rateLimit({ windowMs: 60_000, max: 30, message: 'Too many reward claims. Slow down and try again shortly.' });
+
+app.get('/api/social/rewards', requireAuth, (req, res) => {
+  const r = socialRewards.summary(req.user);
+  res.json({ platforms: r.platforms, totalEarned: r.totalEarned, coins: billing.summary(req.user) });
+});
+
+app.post('/api/social/claim', requireAuth, socialClaimLimiter, (req, res) => {
+  const r = socialRewards.claim(req.user, (req.body || {}).platform);
+  if (!r.ok) return res.status(r.code || 400).json({ error: r.error });
+  db.save();
+  const s = socialRewards.summary(req.user);
+  res.json({
+    ok: true,
+    platform: r.platform,
+    added: r.added,
+    platforms: s.platforms,
+    totalEarned: s.totalEarned,
+    coins: billing.summary(req.user),
+  });
 });
 
 // Auto-claim add-on ($2/month): the server claims the daily coins for you.
