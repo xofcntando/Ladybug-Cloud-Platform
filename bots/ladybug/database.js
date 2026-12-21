@@ -1,10 +1,15 @@
 /**
  * Simple JSON-based Database for Group Settings
+ *
+ * Uses the shared jsonStore cache so hot message paths do not parse the same
+ * JSON files over and over. Writes are write-through, so an update made by an
+ * owner command is visible to the very next message.
  */
 
 const fs = require('fs');
 const path = require('path');
 const config = require('./config');
+const store = require('./utils/jsonStore');
 
 const DB_PATH = process.env.BOT_DATA_DIR || path.join(__dirname, 'database');
 const GROUPS_DB = path.join(DB_PATH, 'groups.json');
@@ -13,39 +18,40 @@ const WARNINGS_DB = path.join(DB_PATH, 'warnings.json');
 const MODS_DB = path.join(DB_PATH, 'mods.json');
 const SUDO_DB = path.join(DB_PATH, 'sudo.json');
 
-// Initialize database directory
-if (!fs.existsSync(DB_PATH)) {
-  fs.mkdirSync(DB_PATH, { recursive: true });
+// Initialize database directory and files once at boot.
+try {
+  if (!fs.existsSync(DB_PATH)) fs.mkdirSync(DB_PATH, { recursive: true });
+  const initDB = (filePath, defaultData = {}) => {
+    if (!fs.existsSync(filePath)) fs.writeFileSync(filePath, JSON.stringify(defaultData, null, 2));
+  };
+  initDB(GROUPS_DB, {});
+  initDB(USERS_DB, {});
+  initDB(WARNINGS_DB, {});
+  initDB(MODS_DB, { moderators: [] });
+  initDB(SUDO_DB, { sudoUsers: [] });
+} catch (e) {
+  console.error(`Error initialising database: ${e.message}`);
 }
 
-// Initialize database files
-const initDB = (filePath, defaultData = {}) => {
-  if (!fs.existsSync(filePath)) {
-    fs.writeFileSync(filePath, JSON.stringify(defaultData, null, 2));
-  }
-};
+// Short per-group cache: a single incoming group message asks for the same
+// settings several times (antilink, welcome, autosticker, suppress...).
+const groupCache = new Map();
+const GROUP_TTL = 2000;
 
-initDB(GROUPS_DB, {});
-initDB(USERS_DB, {});
-initDB(WARNINGS_DB, {});
-initDB(MODS_DB, { moderators: [] });
-initDB(SUDO_DB, { sudoUsers: [] });
-
-// Read database
-const readDB = (filePath) => {
+// Read database (cached, with mtime check after the TTL).
+const readDB = (filePath, opts = {}) => {
   try {
-    const data = fs.readFileSync(filePath, 'utf-8');
-    return JSON.parse(data);
+    return store.read(filePath, {}, { ttl: opts.fresh ? 0 : 1500 });
   } catch (error) {
     console.error(`Error reading database: ${error.message}`);
     return {};
   }
 };
 
-// Write database
+// Write database (write-through cache).
 const writeDB = (filePath, data) => {
   try {
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
+    store.write(filePath, data);
     return true;
   } catch (error) {
     console.error(`Error writing database: ${error.message}`);
@@ -55,18 +61,32 @@ const writeDB = (filePath, data) => {
 
 // Group Settings
 const getGroupSettings = (groupId) => {
+  const now = Date.now();
+  const hit = groupCache.get(groupId);
+  if (hit && now - hit.at < GROUP_TTL) return { ...hit.data };
+
   const groups = readDB(GROUPS_DB);
   if (!groups[groupId]) {
     groups[groupId] = { ...config.defaultGroupSettings };
     writeDB(GROUPS_DB, groups);
   }
-  return groups[groupId];
+  groupCache.set(groupId, { data: groups[groupId], at: now });
+  if (groupCache.size > 2000) {
+    for (const [k, v] of groupCache) {
+      if (now - v.at > GROUP_TTL * 5) groupCache.delete(k);
+      if (groupCache.size <= 1000) break;
+    }
+  }
+  return { ...groups[groupId] };
 };
 
 const updateGroupSettings = (groupId, settings) => {
-  const groups = readDB(GROUPS_DB);
+  const groups = readDB(GROUPS_DB, { fresh: true });
   groups[groupId] = { ...groups[groupId], ...settings };
-  return writeDB(GROUPS_DB, groups);
+  const ok = writeDB(GROUPS_DB, groups);
+  if (ok) groupCache.set(groupId, { data: groups[groupId], at: Date.now() });
+  else groupCache.delete(groupId);
+  return ok;
 };
 
 // User Data
@@ -84,7 +104,7 @@ const getUser = (userId) => {
 };
 
 const updateUser = (userId, data) => {
-  const users = readDB(USERS_DB);
+  const users = readDB(USERS_DB, { fresh: true });
   users[userId] = { ...users[userId], ...data };
   return writeDB(USERS_DB, users);
 };
@@ -97,27 +117,24 @@ const getWarnings = (groupId, userId) => {
 };
 
 const addWarning = (groupId, userId, reason) => {
-  const warnings = readDB(WARNINGS_DB);
+  const warnings = readDB(WARNINGS_DB, { fresh: true });
   const key = `${groupId}_${userId}`;
-  
+
   if (!warnings[key]) {
     warnings[key] = { count: 0, warnings: [] };
   }
-  
+
   warnings[key].count++;
-  warnings[key].warnings.push({
-    reason,
-    date: Date.now()
-  });
-  
+  warnings[key].warnings.push({ reason, date: Date.now() });
+
   writeDB(WARNINGS_DB, warnings);
   return warnings[key];
 };
 
 const removeWarning = (groupId, userId) => {
-  const warnings = readDB(WARNINGS_DB);
+  const warnings = readDB(WARNINGS_DB, { fresh: true });
   const key = `${groupId}_${userId}`;
-  
+
   if (warnings[key] && warnings[key].count > 0) {
     warnings[key].count--;
     warnings[key].warnings.pop();
@@ -128,7 +145,7 @@ const removeWarning = (groupId, userId) => {
 };
 
 const clearWarnings = (groupId, userId) => {
-  const warnings = readDB(WARNINGS_DB);
+  const warnings = readDB(WARNINGS_DB, { fresh: true });
   const key = `${groupId}_${userId}`;
   delete warnings[key];
   return writeDB(WARNINGS_DB, warnings);
@@ -141,7 +158,7 @@ const getModerators = () => {
 };
 
 const addModerator = (userId) => {
-  const mods = readDB(MODS_DB);
+  const mods = readDB(MODS_DB, { fresh: true });
   if (!mods.moderators) mods.moderators = [];
   if (!mods.moderators.includes(userId)) {
     mods.moderators.push(userId);
@@ -151,7 +168,7 @@ const addModerator = (userId) => {
 };
 
 const removeModerator = (userId) => {
-  const mods = readDB(MODS_DB);
+  const mods = readDB(MODS_DB, { fresh: true });
   if (mods.moderators) {
     mods.moderators = mods.moderators.filter(id => id !== userId);
     return writeDB(MODS_DB, mods);
@@ -180,7 +197,7 @@ const getSudoUsers = () => {
 };
 
 const addSudoUser = (userIdOrJid) => {
-  const sudo = readDB(SUDO_DB);
+  const sudo = readDB(SUDO_DB, { fresh: true });
   if (!sudo.sudoUsers) sudo.sudoUsers = [];
   const jid = toStoredJid(userIdOrJid);
   if (!jid) return false;
@@ -192,7 +209,7 @@ const addSudoUser = (userIdOrJid) => {
 };
 
 const removeSudoUser = (userIdOrJid) => {
-  const sudo = readDB(SUDO_DB);
+  const sudo = readDB(SUDO_DB, { fresh: true });
   if (!sudo.sudoUsers) return false;
   const jid = toStoredJid(userIdOrJid);
   if (!jid) return false;
@@ -240,5 +257,9 @@ module.exports = {
   getSudoUsers,
   addSudoUser,
   removeSudoUser,
-  isSudoUser
+  isSudoUser,
+  clearCache: () => {
+    groupCache.clear();
+    store.invalidate();
+  }
 };
