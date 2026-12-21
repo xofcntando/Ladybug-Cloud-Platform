@@ -4,49 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offline · Ladybug Cloud Beta</title>
-<meta name="theme-color" content="#0b0618">
+<meta name="theme-color" content="#070810">
 <style>
-  :root{--ink:#0b0618;--text:#f1ecff;--muted:#b3a3dc;--faint:#8574b8;--line:rgba(167,139,250,.26)}
+  :root{--bg:#070810;--surface:rgba(16,18,29,.82);--text:#eef0f8;--muted:#9aa1b8;--faint:#6e768f;--line:rgba(255,255,255,.12);--brand:#6366f1;--brand-hi:#818cf8;--cyan:#22d3ee}
+  @media (prefers-color-scheme: light){
+    :root{--bg:#f6f7fb;--surface:rgba(255,255,255,.94);--line:#d9ddea;--text:#0f1220;--muted:#59627a;--faint:#7b8398}
+  }
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%}
   body{
     display:grid;place-items:center;padding:28px;text-align:center;color:var(--text);
-    background-color:var(--ink);
+    background-color:var(--bg);
     background-image:
-      radial-gradient(900px 520px at 80% -12%,rgba(139,92,246,.28),transparent 62%),
-      radial-gradient(700px 420px at -6% 8%,rgba(245,158,11,.10),transparent 58%),
-      radial-gradient(600px 600px at 50% 118%,rgba(109,40,217,.20),transparent 60%);
+      radial-gradient(900px 520px at 80% -12%,rgba(99,102,241,.22),transparent 62%),
+      radial-gradient(700px 420px at -6% 8%,rgba(34,211,238,.10),transparent 58%),
+      radial-gradient(600px 600px at 50% 118%,rgba(139,92,246,.14),transparent 60%);
     font:15px/1.55 system-ui,'Instrument Sans',sans-serif;
     -webkit-font-smoothing:antialiased;
   }
-  body::before{content:'';position:fixed;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,#f59e0b,#fbbf24 16%,#a78bfa 44%,#8b5cf6 70%,#6d28d9)}
+  body::before{content:'';position:fixed;inset:0 0 auto 0;height:2px;background:linear-gradient(90deg,#6366f1,#8b5cf6 42%,#22d3ee)}
   .card{
-    width:min(400px,100%);padding:28px 24px 22px;border-radius:20px;
-    border:1px solid var(--line);background:rgba(20,12,43,.86);
-    box-shadow:0 30px 70px -34px rgba(6,2,18,.98),inset 0 1px 0 rgba(255,255,255,.05);
+    width:min(400px,100%);padding:30px 26px 22px;border-radius:20px;
+    border:1px solid var(--line);background:var(--surface);
+    box-shadow:0 30px 70px -34px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.05);
   }
   .mark{
-    width:56px;height:56px;margin:0 auto 14px;display:grid;place-items:center;border-radius:17px;font-size:26px;
-    background:linear-gradient(135deg,rgba(251,191,36,.24),rgba(139,92,246,.26));
-    border:1px solid rgba(167,139,250,.3);
+    width:56px;height:56px;margin:0 auto 14px;display:grid;place-items:center;border-radius:15px;font-size:26px;
+    background:linear-gradient(135deg,rgba(129,140,248,.24),rgba(99,102,241,.14));
+    border:1px solid rgba(129,140,248,.32);
   }
   .tag{
     display:inline-flex;padding:2px 9px;border-radius:999px;
     font:800 10px/1.7 ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;
     color:#1a1200;background:linear-gradient(135deg,#fbbf24,#f59e0b 60%,#d97706);
   }
-  h1{margin:10px 0 6px;font:800 22px/1.22 'Bricolage Grotesque',system-ui;letter-spacing:-.03em}
-  p{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.5}
+  h1{margin:10px 0 6px;font:700 22px/1.22 'Instrument Sans',system-ui;letter-spacing:-.03em}
+  p{margin:0 0 20px;color:var(--muted);font-size:14px;line-height:1.55}
   button{
     width:100%;padding:13px 20px;border:0;border-radius:12px;cursor:pointer;
-    font:700 15px/1.2 'Instrument Sans',system-ui;color:#fff;
-    background:linear-gradient(135deg,#a78bfa,#8b5cf6 50%,#6d28d9);
-    box-shadow:0 12px 26px -14px rgba(139,92,246,.95);
+    font:600 15px/1.2 'Instrument Sans',system-ui;color:#fff;
+    background:linear-gradient(135deg,#818cf8,#6366f1 52%,#4f46e5);
+    box-shadow:0 12px 26px -14px rgba(99,102,241,.95), inset 0 1px 0 rgba(255,255,255,.2);
   }
-  button:focus-visible{outline:2px solid #fbbf24;outline-offset:3px}
+  button:focus-visible{outline:2px solid var(--brand-hi);outline-offset:3px}
   .foot{margin-top:15px;font:500 10.5px/1.5 ui-monospace,monospace;color:var(--faint)}
 </style>
-<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>
 </head>
 <body>
   <div class="card">
