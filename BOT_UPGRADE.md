@@ -73,6 +73,21 @@ No test file was weakened or edited.
   (`id`, `poll`, `report`, `rate`, `diag`, `lbstatus`, `note`, `owner/reports`) so simple
   mode loads them.
 
+### `.restart` — safe owner-only restart (follow-up upgrade)
+
+- `bots/ladybug/commands/owner/restart.js` rewritten:
+  - `ownerOnly: true` plus a second `extra.isOwner` guard in `execute()`.
+  - Requires `.restart confirm` (aliases `.reboot`, `.restartserver`, `.restartbot`); a bare
+    `.restart` only explains what will happen and how to confirm.
+  - Hosted mode sends `{ type: 'wa', event: 'restart' }` to the parent process with a
+    fallback clean exit; standalone mode exits with code 0 for the process manager.
+  - Removed the old `pm2 restart all` shell call (it could restart unrelated processes) and
+    the conflicting `reload` alias.
+  - Logs the action and actor number only — no secrets, tokens or chat text.
+- `lib/bots.js` handles the `restart` IPC event: logs it, writes an Activity feed entry and
+  restarts only the requesting bot after a short delay.
+- `test/restart-command.test.js` added (40 assertions) and wired into `npm test`.
+
 ## 4. Documentation
 
 - `BOT_COMMANDS.md` updated with a v2.1 upgrades section covering every new/upgraded
@@ -88,6 +103,7 @@ Added:
 - `bots/ladybug/commands/general/status.js`
 - `bots/ladybug/commands/general/download.js`
 - `bots/ladybug/commands/ai/summarize.js`
+- `test/restart-command.test.js`
 
 Modified:
 - `BOT_COMMANDS.md`
@@ -109,6 +125,9 @@ Modified:
 - `bots/ladybug/commands/utility/translate.js`
 - `bots/ladybug/commands/utility/remind.js`
 - `bots/ladybug/commands/ladybug/speed.js`
+- `bots/ladybug/commands/owner/restart.js`
+- `lib/bots.js`
+- `package.json`
 
 ## 6. Verification
 
@@ -120,3 +139,4 @@ Modified:
 - `node test/wa-features.test.js` — **57 passed, 0 failed**.
 - `node test/wa-ai-flows.test.js` — **99 passed, 0 failed**.
 - `node test/ai-media.test.js` — **69 passed, 0 failed**.
+- `node test/restart-command.test.js` — **40 passed, 0 failed**.
