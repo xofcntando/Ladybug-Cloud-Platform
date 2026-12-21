@@ -404,6 +404,11 @@ async function sendCard(sock, msg, extra, text, { image } = {}) {
   return sock.sendMessage(extra.from, { text }, { quoted: msg });
 }
 
+/** Send a card as one plain text message — no banner, nothing split. */
+async function sendText(sock, msg, extra, text) {
+  return sock.sendMessage(extra.from, { text }, { quoted: msg });
+}
+
 /* ------------------------------------------------------------ navigation */
 
 // chatId -> { mode, ordered, page, key, msgId, at }
@@ -537,9 +542,9 @@ module.exports = {
         return await sendHome(sock, msg, extra, commands, categories, ordered, 0);
       }
 
-      // .menu all
+      // .menu all — the whole index as ONE message (no separate banner message)
       if (sub === 'all' || sub === 'full' || sub === 'list') {
-        return await sendCard(sock, msg, extra, fullText(categories, ordered, total));
+        return await sendText(sock, msg, extra, fullText(categories, ordered, total));
       }
 
       // .menu beta
