@@ -2967,6 +2967,16 @@ app.get('/api/admin/stats', requireAdmin, (req, res) => {
   });
 });
 
+app.post('/api/admin/bot-runner/takeover', requireAdmin, async (req, res) => {
+  try {
+    await leader.takeover();
+    if (leader.isLeader()) resumeRunningBots('forced takeover by admin').catch(() => {});
+    res.json({ ok: true, botRunner: leader.status() });
+  } catch (e) {
+    res.status(500).json({ error: e.message || 'Could not take over the bot runner lease' });
+  }
+});
+
 app.get('/api/admin/users', requireAdmin, (req, res) => {
   const users = db.data.users.map((u) => ({
     ...publicUser(u),
