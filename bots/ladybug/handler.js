@@ -9,7 +9,8 @@ const microPremiumMark = require('./utils/premiummark');
 const microPlus = require('./utils/plus');
 const microAutopilot = require('./utils/autopilot');
 const database = require('./database');
-const { loadCommands } = require('./utils/commandLoader');
+const { loadCommands, invalidateCommandsCache, clearCommandRequireCache } = require('./utils/commandLoader');
+const runtimeConfig = require('./utils/runtimeConfig');
 const { addMessage } = require('./utils/groupstats');
 const { tryAutoLevelUp, formatLevelUpMessage, linkJids } = require('./utils/economy');
 const { jidDecode, jidEncode } = require('@whiskeysockets/baileys');
@@ -30,7 +31,28 @@ const groupMetadataCache = new Map();
 const CACHE_TTL = 60000; // 1 minute cache
 
 // Load all commands
-const commands = loadCommands();
+let commands = loadCommands();
+
+// Refresh per-bot runtime overrides at most every 3s instead of re-requiring
+// config.js (and re-reading disk) on every single incoming message.
+let lastConfigRefresh = 0;
+function refreshRuntimeConfig(force = false) {
+  const now = Date.now();
+  if (!force && now - lastConfigRefresh < 3000) return;
+  lastConfigRefresh = now;
+  try {
+    const overrides = runtimeConfig.load();
+    for (const key of Object.keys(overrides || {})) config[key] = overrides[key];
+  } catch (_) { /* optional */ }
+}
+
+// Hot-reload command modules from disk (used by .reload).
+function reloadCommands() {
+  clearCommandRequireCache();
+  invalidateCommandsCache();
+  commands = loadCommands({ fresh: true });
+  return commands.size;
+}
 
 const ANTIBADWORD_STICKER_PATH = path.join(__dirname, 'utils', 'galimatde.webp');
 const ANTIBADWORD_STICKER_AUTHOR = 'GALI MAT DE BSDK';
@@ -159,6 +181,7 @@ const peekGroupMetadata = (groupId) => {
 };
 
 const recentJoinLeaveCards = new Map();
+const autoLevelChecks = new Map();
 
 const isSocketOpen = (sock) => !!(sock?.ws?.isOpen || sock?.ws?.readyState === 1);
 
@@ -260,17 +283,15 @@ const getLidMappingValue = (user, direction) => {
   const suffix = direction === 'pnToLid' ? '.json' : '_reverse.json';
   const filePath = path.join(sessionPath, `lid-mapping-${user}${suffix}`);
   
-  if (!fs.existsSync(filePath)) {
-    lidMappingCache.set(cacheKey, null);
-    return null;
-  }
-  
   try {
+    // One syscall instead of existsSync + readFileSync on the hot path.
     const raw = fs.readFileSync(filePath, 'utf8').trim();
     const value = raw ? JSON.parse(raw) : null;
+    if (lidMappingCache.size > 5000) lidMappingCache.clear();
     lidMappingCache.set(cacheKey, value || null);
     return value || null;
   } catch (error) {
+    if (lidMappingCache.size > 5000) lidMappingCache.clear();
     lidMappingCache.set(cacheKey, null);
     return null;
   }
@@ -488,9 +509,8 @@ const handleMessage = async (sock, msg) => {
     
     // Auto-React System
     try {
-      // Clear cache to get fresh config values
-      delete require.cache[require.resolve('./config')];
-      const config = require('./config');
+      // Refresh runtime overrides (throttled, no per-message disk read)
+      refreshRuntimeConfig();
 
       if (config.autoReact && msg.message && !msg.key.fromMe) {
         const content = msg.message.ephemeralMessage?.message || msg.message;
@@ -547,6 +567,9 @@ const handleMessage = async (sock, msg) => {
     
     // Fetch group metadata immediately if it's a group
     const groupMetadata = isGroup ? await getGroupMetadata(sock, from) : null;
+    // Fetch this chat's settings once per message; the database layer also
+    // caches them for a couple of seconds.
+    const msgGroupSettings = isGroup ? database.getGroupSettings(from) : null;
 
     // fromMe used to always become phone@s.whatsapp.net, while pay/mentions store coins on @lid
     let sender = msg.key.fromMe
@@ -615,7 +638,7 @@ const handleMessage = async (sock, msg) => {
     // Anti-group mention protection (check BEFORE prefix check, as these are non-command messages)
     if (isGroup) {
       // Debug logging to confirm we're trying to call the handler
-      const groupSettings = database.getGroupSettings(from);
+      const groupSettings = msgGroupSettings || {};
       // Debug log removed
       if (groupSettings.antigroupmention) {
         // Debug log removed
@@ -635,10 +658,24 @@ const handleMessage = async (sock, msg) => {
         sticker: !!(content?.stickerMessage || msg.message?.stickerMessage),
       });
 
-      // Auto level-up when enough XP (economy ranks)
+      // Auto level-up when enough XP (economy ranks). Throttled per sender so
+      // a busy group does not parse economy.json on every single message.
       if (!msg.key.fromMe) {
         try {
-          const levelResult = tryAutoLevelUp(from, sender);
+          const lvlKey = `${from}|${sender}`;
+          const nowLvl = Date.now();
+          const lastLvl = autoLevelChecks.get(lvlKey) || 0;
+          let levelResult = { leveled: false };
+          if (nowLvl - lastLvl > 15000) {
+            autoLevelChecks.set(lvlKey, nowLvl);
+            if (autoLevelChecks.size > 3000) {
+              for (const [k, v] of autoLevelChecks) {
+                if (nowLvl - v > 60000) autoLevelChecks.delete(k);
+                if (autoLevelChecks.size <= 1500) break;
+              }
+            }
+            levelResult = tryAutoLevelUp(from, sender);
+          }
           if (levelResult.leveled) {
             await sock.sendMessage(from, {
               text: formatLevelUpMessage(
@@ -735,7 +772,7 @@ const handleMessage = async (sock, msg) => {
     
     // Check antiall protection (owner only feature)
     if (isGroup) {
-      const groupSettings = database.getGroupSettings(from);
+      const groupSettings = msgGroupSettings || {};
       if (groupSettings.antiall) {
         const senderIsAdmin = await isAdmin(sock, sender, from, groupMetadata);
         const senderIsOwner = isOwner(sender);
@@ -845,7 +882,7 @@ const handleMessage = async (sock, msg) => {
     // Anti-group mention protection (check BEFORE prefix check, as these are non-command messages)
     if (isGroup) {
       // Debug logging to confirm we're trying to call the handler
-      const groupSettings = database.getGroupSettings(from);
+      const groupSettings = msgGroupSettings || {};
       if (groupSettings.antigroupmention) {
         // Debug log removed
       }
@@ -858,7 +895,7 @@ const handleMessage = async (sock, msg) => {
     
     // AutoSticker feature - convert images/videos to stickers automatically
     if (isGroup) { // Process all messages in groups (including bot's own messages)
-      const groupSettings = database.getGroupSettings(from);
+      const groupSettings = msgGroupSettings || {};
       if (groupSettings.autosticker) {
         const mediaMessage = content?.imageMessage || content?.videoMessage;
         
@@ -1006,7 +1043,7 @@ const handleMessage = async (sock, msg) => {
 
     // Chatbot — respond when bot is @mentioned or user replies to bot
     if (!msg.key.fromMe && isGroup) {
-      const groupSettings = database.getGroupSettings(from);
+      const groupSettings = msgGroupSettings || {};
       if (groupSettings.chatbot) {
         const ctx = content?.extendedTextMessage?.contextInfo
           || content?.imageMessage?.contextInfo
@@ -1060,7 +1097,7 @@ const handleMessage = async (sock, msg) => {
     if (!command) return;
     
     // Suppressed group: members get no reply. Owner and group admins still can.
-    if (isGroup && database.getGroupSettings(from).suppress) {
+    if (isGroup && msgGroupSettings && msgGroupSettings.suppress) {
       const staff = isOwner(sender) || await isAdmin(sock, sender, from, groupMetadata);
       if (!staff) return;
     }
@@ -1940,9 +1977,8 @@ const initializeAntiCall = (sock) => {
   // Anti-call feature - reject and block incoming calls
   sock.ev.on('call', async (calls) => {
     try {
-      // Reload config to get fresh settings
-      delete require.cache[require.resolve('./config')];
-      const config = require('./config');
+      // Refresh runtime overrides (throttled)
+      refreshRuntimeConfig();
       
       if (!config.defaultGroupSettings.anticall) return;
 
@@ -1968,6 +2004,7 @@ const initializeAntiCall = (sock) => {
 
 module.exports = {
   handleMessage,
+  reloadCommands,
   handleGroupUpdate,
   handleAntilink,
   handleAntibadword,
