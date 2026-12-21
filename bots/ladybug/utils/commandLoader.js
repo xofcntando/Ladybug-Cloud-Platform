@@ -43,8 +43,8 @@ function registerRpgCommands(commands) {
   registerRegistryCommands(commands, './rpgCommands', 'rpg', { noOverwrite: true });
 }
 
-/* Simple mode (default): Ladybug Mini loads only the commands people actually use.
-   Set LADYBUG_FULL=1 on the bot to bring the whole library (fun, games, economy, prank...) back. */
+/* Full library is the default: every command in commands/ is loaded so .menu lists them all.
+   Set LADYBUG_SIMPLE=1 to load only the everyday commands (SIMPLE_COMMANDS) instead. */
 const SIMPLE_COMMANDS = new Set([
   'general/ping', 'general/menu', 'general/help', 'general/list', 'general/sticker', 'general/take', 'general/tts',
   'general/translate', 'general/qr', 'general/viewonce', 'general/vv2', 'general/owner', 'general/uptime',
@@ -62,7 +62,7 @@ const SIMPLE_COMMANDS = new Set([
   'owner/update', 'owner/reload', 'owner/micro', 'owner/human', 'owner/anticall', 'owner/pmblocker',
   'owner/reports',
 ]);
-const simpleMode = () => process.env.LADYBUG_FULL !== '1';
+const simpleMode = () => process.env.LADYBUG_SIMPLE === '1';
 
 function scanCommands() {
   const commands = new Map();
