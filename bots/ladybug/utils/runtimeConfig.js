@@ -8,12 +8,14 @@
  *
  * This module keeps overrides in `$BOT_DATA_DIR/config.json` (the platform sets
  * BOT_DATA_DIR to a folder unique to each bot) and exposes load()/set().
+ * Reads are cached with a short TTL and write-through, so handler's periodic
+ * config refresh does not hit the disk on every message.
  *
  * This file is copied into bots/ladybug/utils/ by the platform installer.
  * Edit lib/bot-shims/runtimeConfig.js in the platform repo instead.
  */
-const fs = require('fs');
 const path = require('path');
+const jsonStore = require('./jsonStore');
 
 function dataDir() {
   return process.env.BOT_DATA_DIR || path.join(__dirname, '..', 'database');
@@ -25,8 +27,7 @@ function file() {
 
 function load() {
   try {
-    const raw = fs.readFileSync(file(), 'utf8');
-    const obj = JSON.parse(raw);
+    const obj = jsonStore.read(file(), {}, { ttl: 2000 });
     return obj && typeof obj === 'object' ? obj : {};
   } catch (_) {
     return {};
@@ -35,10 +36,9 @@ function load() {
 
 function set(key, value) {
   try {
-    fs.mkdirSync(dataDir(), { recursive: true });
     const current = load();
     current[key] = value;
-    fs.writeFileSync(file(), JSON.stringify(current, null, 2));
+    jsonStore.write(file(), current);
     return true;
   } catch (e) {
     console.error('[runtime-config] could not save', key, e.message);
@@ -51,4 +51,4 @@ function get(key, fallback) {
   return Object.prototype.hasOwnProperty.call(all, key) ? all[key] : fallback;
 }
 
-module.exports = { dataDir, file, load, set, get };
+module.exports = { dataDir, file, load, set, get, clearCache: () => jsonStore.invalidate(file()) };
