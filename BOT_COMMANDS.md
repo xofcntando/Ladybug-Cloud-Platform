@@ -1,13 +1,13 @@
 # 🐞 Ladybug Mini — simple mode
 
-Ladybug Mini now ships in **simple mode**. The long menu (sections, numbers, "reply a number", 369 commands) is gone.
+Ladybug Mini ships with the **full command library** loaded, so `.menu` shows every command in the bot.
 
-- `.menu` keeps the classic category list, but only shows the commands that are loaded.
-- Only the commands people use are loaded: music and video downloads, AI chat and pictures, stickers, text to voice, translate, weather, calc, reminders, group admin tools and the owner settings.
+- `.menu` lists every category and every loaded command (210 commands in 15 sections); `.menu all` is the compact index, `.menu <section>` one section, `.menu search <term>` finds a command.
+- All commands in `bots/ladybug/commands/` are loaded: general, group admin, media and downloaders, AI, stickers and textmakers, games, fun, economy, anime, info, owner settings and more.
+- Want a lighter bot that loads only the everyday commands (music and video downloads, AI chat and pictures, stickers, text to voice, translate, weather, calc, reminders, group admin tools, owner settings)? Set `LADYBUG_SIMPLE=1` in the bot's environment variables and restart.
 - Every reply uses one plain style: a bold title and `label: value` lines. No boxes, no frames, no link-preview brand card (`LADYBUG_BRAND=1` brings the card back). Shared themed replies end with a short `— 🐞 Ladybug Mini` signature.
 - Replies are plain: `.ping` starts with `🏓 Pong! 3ms` and adds live event-loop, uptime and memory diagnostics.
 - The "Sent by Ladybug Mini" premium watermark is off by default (`.micro mark on` turns it back on).
-- Want the whole old library back (fun, games, economy, prank, anime...)? Set `LADYBUG_FULL=1` in the bot's environment variables and restart.
 
 The reference below still documents each command in the full library.
 
