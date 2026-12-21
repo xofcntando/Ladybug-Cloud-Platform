@@ -60,22 +60,18 @@ function defaultRpg() {
   };
 }
 
+const jsonStore = require('./jsonStore');
+
 function loadDB() {
   try {
-    if (!fs.existsSync(DB_PATH)) {
-      fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-      fs.writeFileSync(DB_PATH, '{}');
-      return {};
-    }
-    return JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
+    return jsonStore.read(DB_PATH, {}, { ttl: 1500 });
   } catch {
     return {};
   }
 }
 
 function saveDB(data) {
-  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-  fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
+  jsonStore.write(DB_PATH, data);
 }
 
 function migrateUser(raw) {
@@ -171,17 +167,27 @@ function linkJids(groupId, ids) {
     clean.find((id) => id.endsWith('@lid')) ||
     clean[0];
 
+  let changed = false;
   for (const id of existing) {
     if (id === canonical) continue;
     const into = migrateUser(group[canonical] || {});
     mergeUserRecords(into, migrateUser(group[id]));
     group[canonical] = into;
     delete group[id];
+    changed = true;
   }
 
-  group[ALIAS_KEY] = group[ALIAS_KEY] || {};
-  for (const id of clean) group[ALIAS_KEY][id] = canonical;
-  saveDB(db);
+  if (!group[ALIAS_KEY]) {
+    group[ALIAS_KEY] = {};
+    changed = true;
+  }
+  for (const id of clean) {
+    if (group[ALIAS_KEY][id] !== canonical) {
+      group[ALIAS_KEY][id] = canonical;
+      changed = true;
+    }
+  }
+  if (changed) saveDB(db);
   return canonical;
 }
 
@@ -227,8 +233,15 @@ function saveUserWithAutoLevel(db, user) {
 
 function tryAutoLevelUp(groupId, userId) {
   const db = loadDB();
+  const group = db[groupId];
+  if (!group) return { leveled: false };
+  const key = resolveUserKey(db, groupId, userId);
+  if (!group[key]) return { leveled: false };
+
   const user = ensureUser(db, groupId, userId);
   if (!user.autolevelup) return { leveled: false };
+  // Fast path: nothing to apply means no full migration/write is needed.
+  if (!canLevelUp(user.level, user.xp, MULTIPLIER)) return { leveled: false, before: user.level, after: user.level, role: user.role, diamondsEarned: 0 };
 
   const levelResult = applyLevelUps(user);
   if (levelResult.leveled) saveDB(db);
