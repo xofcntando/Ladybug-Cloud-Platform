@@ -65,6 +65,27 @@ module.exports = {
 
       const cmd = all.get(needle);
       if (!cmd) {
+        // Category browsing: `.help general`, `.help admin`, `.help category ai`
+        const categoryQuery = needle.replace(/^(?:category|cat)\s+/, '');
+        const categories = new Set();
+        for (const c of all.values()) if (c && c.category) categories.add(String(c.category).toLowerCase());
+        if (categories.has(categoryQuery)) {
+          const list = [...new Set([...all.values()])]
+            .filter((c) => c && String(c.category || '').toLowerCase() === categoryQuery)
+            .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+          let out = `${theme.header(`${categoryQuery} commands`)}\n`;
+          out += `${theme.line(`${theme.ICON.chart} ${list.length} command${list.length === 1 ? '' : 's'}`)}\n`;
+          out += `${theme.divider()}\n`;
+          for (const c of list) out += `${theme.line(`• *${prefix}${c.name}* — ${c.description || 'No description'}`)}\n`;
+          out += `${theme.divider()}\n`;
+          out += `${theme.row(theme.ICON.leaf, 'One command', `${prefix}help <command>`)}\n`;
+          out += theme.footer();
+          return extra.reply(out);
+        }
+        if (needle === 'search') {
+          const menu = all.get('menu');
+          if (menu) return menu.execute(sock, msg, ['search'], extra);
+        }
         const near = suggest(all, needle);
         let out = `${theme.header('Help')}\n`;
         out += `${theme.line(`${theme.ICON.cross} There is no command called *${needle}*.`)}\n`;
@@ -75,6 +96,7 @@ module.exports = {
         }
         out += `${theme.divider()}\n`;
         out += `${theme.row(theme.ICON.leaf, 'All commands', `${prefix}list`)}\n`;
+        out += `${theme.row(theme.ICON.sparkle, 'Search', `${prefix}menu search <term>`)}\n`;
         out += theme.footer();
         return extra.reply(out);
       }
