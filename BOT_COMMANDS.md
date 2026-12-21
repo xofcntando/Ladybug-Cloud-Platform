@@ -290,6 +290,33 @@ The random ladybug fact that used to live at `.bug` is now `.ladybugfact`
 
 ## 🚀 v2.1 upgrades — new and improved commands
 
+### 🔁 `.restart` — safely restart the bot (owner only)
+
+```
+.restart            # shows what will happen and asks for confirmation
+.restart confirm    # restarts now
+```
+
+Aliases: `.reboot` `.restartserver` `.restartbot` (the old `.reload` alias was removed so it
+no longer shadows the hot-reload `.reload` command). Only the bot owner may use it: the
+handler's `ownerOnly` gate runs first, and the command checks `extra.isOwner` again as a
+second guard. Non-owners are refused without touching the process.
+
+A bare `.restart` never restarts anything — it replies with the current mode (hosted or
+standalone) and the exact confirmation command. `.restart confirm` replies first, then:
+
+- **Hosted on Ladybug Cloud** — sends the parent host an IPC message
+  `{ type: 'wa', event: 'restart' }`. `lib/bots.js` restarts only this bot (not every bot on
+  the host), logs the request and records it in the owner's Activity feed. If an older host
+  does not handle the message, a 5-second fallback exits cleanly with code 0 so the
+  supervisor's auto-restart revives the bot.
+- **Standalone** — flushes state and exits with code 0 after a short delay so PM2, nodemon,
+  systemd, Render or a panel can start it again. It never runs `pm2 restart all` or any
+  other shell command, so unrelated processes are safe.
+
+The command logs only the action and actor number, never tokens, session keys or message
+content.
+
 ### 🧭 `.status` / `.settings` — current bot and group state
 
 ```
