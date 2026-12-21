@@ -4,8 +4,8 @@ Ladybug Mini now ships in **simple mode**. The long menu (sections, numbers, "re
 
 - `.menu` keeps the classic category list, but only shows the commands that are loaded.
 - Only the commands people use are loaded: music and video downloads, AI chat and pictures, stickers, text to voice, translate, weather, calc, reminders, group admin tools and the owner settings.
-- Every reply uses one plain style: a bold title and `label: value` lines. No boxes, no frames, no signature footer, no link-preview brand card (`LADYBUG_BRAND=1` brings the card back).
-- Replies are plain: `.ping` answers `🏓 Pong! 3ms`.
+- Every reply uses one plain style: a bold title and `label: value` lines. No boxes, no frames, no link-preview brand card (`LADYBUG_BRAND=1` brings the card back). Shared themed replies end with a short `— 🐞 Ladybug Mini` signature.
+- Replies are plain: `.ping` starts with `🏓 Pong! 3ms` and adds live event-loop, uptime and memory diagnostics.
 - The "Sent by Ladybug Mini" premium watermark is off by default (`.micro mark on` turns it back on).
 - Want the whole old library back (fun, games, economy, prank, anime...)? Set `LADYBUG_FULL=1` in the bot's environment variables and restart.
 
@@ -287,6 +287,105 @@ only acts while the socket is open. It never keeps the process alive on its own.
 
 The random ladybug fact that used to live at `.bug` is now `.ladybugfact`
 (aliases `.bugfact` `.ladybugfacts` `.fact`), so `.bug` could become the report command.
+
+## 🚀 v2.1 upgrades — new and improved commands
+
+### 🧭 `.status` / `.settings` — current bot and group state
+
+```
+.status                 # bot overview: prefix, mode, uptime, commands, memory
+.status group           # this group's antilink, welcome, chatbot, autosticker toggles
+.settings               # alias of .status
+```
+
+Aliases: `.settings` `.botstatus` `.config`. Read-only, fast (uses the cached command
+registry and cached group settings) and works in both simple and full mode.
+
+### 📝 `.summarize` — shorten long text or a replied message
+
+```
+.summarize <long text>
+.summarize              # reply to a message to summarize it
+```
+
+Aliases: `.summary` `.tldr` `.brief`. Uses the Ladybug API chat endpoint with the older AI
+provider as fallback, caps input at 6,000 characters and returns 3–5 short bullet points in
+the same language. Fails cleanly with a readable message when both providers are down.
+
+### 📥 `.download` — one entry point for the media downloaders
+
+```
+.download https://youtu.be/...          # routes to .video
+.download https://youtu.be/... audio    # routes to .song
+.download https://tiktok.com/...        # routes to .tiktok
+.download                                # shows the downloader cheat-sheet
+```
+
+Aliases: `.dl` `.downloader` `.media`. Detects YouTube, TikTok, Instagram, Facebook,
+X/Twitter and Pinterest links and delegates to the existing downloader command; unknown
+links get a clear supported-services message instead of a silent failure.
+
+### ⏰ `.remind` — persistent reminders with snooze
+
+```
+.remind 10m drink water
+.remind 1h call mom
+.remind list
+.remind snooze 3 10m
+.remind cancel 3
+.remind cancel            # cancel all in this chat
+.remind clear             # same as cancel all
+```
+
+Reminders are saved to `$BOT_DATA_DIR/reminders.json` (falling back to `database/`), capped
+at 500 entries and rescheduled after a restart when a live socket is available. Overdue
+reminders are delivered as soon as the next command binds a socket.
+
+### 🏓 `.ping`, `.uptime`, `.speed`, `.diag` — richer diagnostics
+
+- `.ping` keeps the one-line `🏓 Pong! <ms>` reply and now also reports the event-loop lag,
+  uptime and memory, with the latency verdict.
+- `.uptime` now includes heap percentage, loaded command count, prefix and Node version in
+  addition to the existing health bar and mood.
+- `.speed` accepts an optional sample count (2–5, default 3) and still shows average,
+  fastest, slowest, jitter and stability.
+- `.diag` / `.health` / `.doctor` uses the cached command registry, so repeated health
+  checks no longer rescan every command folder.
+
+### 🌐 `.translate` — faster and safer
+
+Short in-memory cache (5 minutes, 200 entries) for repeated phrases, a 4,000-character input
+cap and provider fallback (Google → MyMemory → Siputzx → Dreaded) with clear errors. The
+legacy `commands/utility/translate.js` is now a thin wrapper around the rich
+`commands/general/translate.js` implementation so both load orders behave identically.
+
+### 🧭 `.help` — categories and search
+
+`.help <command>` is unchanged. `.help <category>` (for example `.help general` or
+`.help admin`) lists every command in that category, and `.help search` jumps to
+`.menu search <term>`. Typos still get a "Did you mean" suggestion.
+
+### ⚡ Performance and robustness under the hood
+
+- `utils/jsonStore.js` adds a short-TTL, mtime-checked JSON cache with write-through saves.
+  It backs group settings, economy, AFK, PM blocker, runtime config, group stats and
+  reminders, removing synchronous read+parse from the per-message hot path.
+- `database.js` caches each group's settings for 2 seconds (invalidated on update) so a
+  single group message no longer reads/writes `groups.json` several times.
+- `groupstats.js` keeps stats in memory and debounces writes (750 ms) instead of rewriting
+  the whole file for every group message.
+- `handler.js` no longer deletes and re-requires `config.js` on every message; runtime
+  overrides are refreshed at most every 3 seconds, auto-level checks are throttled per
+  sender (15 s), LID mapping lookups avoid the extra `existsSync` call, and the command
+  registry is cached by `commandLoader.js` for 30 seconds. `.reload` now calls the exported
+  `reloadCommands()` to invalidate caches and rescan command files.
+- Every new and upgraded command wraps its work in try/catch and replies with a clear
+  `❌ … failed: <reason>` message rather than letting an exception escape.
+- `commands/general/translate.js`, `ai/summarize.js`, `general/status.js`,
+  `general/download.js`, `general/id.js`, `general/poll.js`, `general/report.js`,
+  `general/rate.js`, `general/diag.js`, `general/lbstatus.js`, `utility/note.js` and
+  `owner/reports.js` are loaded in simple mode as well, so the documented commands work
+  without `LADYBUG_FULL=1`.
 
 ## For developers
 
