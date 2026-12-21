@@ -1,12 +1,13 @@
 /**
  * PM Blocker — auto-block non-owner/sudo DMs when enabled
- * State: database/pmblocker.json
+ * State: $BOT_DATA_DIR/pmblocker.json (fallback: database/pmblocker.json)
+ * Cached in memory so the DM hot path avoids sync disk reads per message.
  */
 
-const fs = require('fs');
 const path = require('path');
+const jsonStore = require('./jsonStore');
 
-const DB_PATH = path.join(__dirname, '../database');
+const DB_PATH = process.env.BOT_DATA_DIR || path.join(__dirname, '../database');
 const STATE_FILE = path.join(DB_PATH, 'pmblocker.json');
 
 const DEFAULT_MESSAGE =
@@ -17,10 +18,7 @@ const pending = new Set();
 
 function readState() {
   try {
-    if (!fs.existsSync(STATE_FILE)) {
-      return { enabled: false, message: DEFAULT_MESSAGE };
-    }
-    const data = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8') || '{}');
+    const data = jsonStore.read(STATE_FILE, {}, { ttl: 5000 });
     return {
       enabled: !!data.enabled,
       message:
@@ -35,23 +33,14 @@ function readState() {
 
 function writeState(enabled, message) {
   try {
-    if (!fs.existsSync(DB_PATH)) fs.mkdirSync(DB_PATH, { recursive: true });
     const current = readState();
-    fs.writeFileSync(
-      STATE_FILE,
-      JSON.stringify(
-        {
-          enabled: !!enabled,
-          message:
-            typeof message === 'string' && message.trim()
-              ? message.trim()
-              : current.message,
-        },
-        null,
-        2
-      ),
-      'utf8'
-    );
+    jsonStore.write(STATE_FILE, {
+      enabled: !!enabled,
+      message:
+        typeof message === 'string' && message.trim()
+          ? message.trim()
+          : current.message,
+    });
     return true;
   } catch (e) {
     console.error('[pmblocker] save error:', e.message);
@@ -94,7 +83,7 @@ async function handleDm(sock, msg, { isExempt = false } = {}) {
     }
   } finally {
     // keep brief debounce, then allow again if unblock happens later
-    setTimeout(() => pending.delete(jid), 5000);
+    setTimeout(() => pending.delete(jid), 5000).unref?.();
   }
 
   return true;
