@@ -1,23 +1,48 @@
 const fs = require('fs');
 const path = require('path');
+const jsonStore = require('./jsonStore');
 
-const DB_PATH = path.join(__dirname, '../database/groupStats.json');
+const DB_DIR = process.env.BOT_DATA_DIR || path.join(__dirname, '../database');
+const DB_PATH = path.join(DB_DIR, 'groupStats.json');
+
+let cache = null;
+let dirty = false;
+let saveTimer = null;
 
 function loadDB() {
+  if (cache) return cache;
   try {
-    if (!fs.existsSync(DB_PATH)) return {};
-    return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+    cache = jsonStore.read(DB_PATH, {}, { ttl: 0 });
   } catch {
-    return {};
+    cache = {};
+  }
+  return cache;
+}
+
+function flush() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  if (!dirty || !cache) return;
+  dirty = false;
+  try {
+    jsonStore.write(DB_PATH, cache);
+  } catch (err) {
+    dirty = true;
+    console.error('[groupstats] save error:', err.message);
   }
 }
 
-function saveDB(data) {
-  try {
-    fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2));
-  } catch (err) {
-    console.error('[groupStats] save error:', err);
-  }
+/** Debounced write: a busy group no longer rewrites the whole file per message. */
+function saveDB() {
+  dirty = true;
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    flush();
+  }, 750);
+  if (saveTimer.unref) saveTimer.unref();
 }
 
 function addMessage(groupId, senderId, opts = {}) {
@@ -63,7 +88,7 @@ function addMessage(groupId, senderId, opts = {}) {
     g.stickers[senderId] = (g.stickers[senderId] || 0) + 1;
   }
 
-  saveDB(db);
+  saveDB();
 }
 
 function getStats(groupId) {
@@ -103,4 +128,6 @@ function rankUsers(map, limit = 5) {
     .slice(0, limit);
 }
 
-module.exports = { addMessage, getStats, getWeeklyStats, rankUsers };
+process.once('beforeExit', flush);
+
+module.exports = { addMessage, getStats, getWeeklyStats, rankUsers, flush };
