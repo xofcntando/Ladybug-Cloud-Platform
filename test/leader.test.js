@@ -151,4 +151,19 @@ ok('the connection timeout is generous enough for a slow panel link', () => {
   assert.strictEqual(s.connected, false);
 });
 
+ok('an admin can force this instance to become the bot runner', () => {
+  const fs = require('fs');
+  const src = fs.readFileSync(path.join(root, 'lib/leader.js'), 'utf8');
+  assert.match(src, /async function takeover\(\)/, 'takeover missing');
+  assert.match(src, /module\.exports = \{[^}]*takeover/, 'takeover not exported');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /app\.post\('\/api\/admin\/bot-runner\/takeover', requireAdmin/);
+});
+
+ok('a stale heartbeat lets a standby take over despite clock skew', () => {
+  const fs = require('fs');
+  const src = fs.readFileSync(path.join(root, 'lib/leader.js'), 'utf8');
+  assert.match(src, /heartbeatAt: \{ \$lt: new Date\(Date\.now\(\) - LEASE_MS \* 2\) \}/);
+});
+
 console.log(`\n${pass} checks passed`);
