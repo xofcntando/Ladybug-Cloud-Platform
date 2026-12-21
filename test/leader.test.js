@@ -124,7 +124,7 @@ ok('an unreachable lease DB means standby, never "I am the only instance"', () =
       console.log(JSON.stringify({ leader: s.leader, connected: s.connected, reason: s.reason }));
       return leader.release();
     }).then(() => process.exit(0));
-  `, { MONGODB_URI: 'mongodb://127.0.0.1:1/none' });
+  `, { MONGODB_URI: 'mongodb://127.0.0.1:1/none', ENABLE_MONGO: '1' });
   const r = JSON.parse(out.split('\n').pop());
   assert.strictEqual(r.leader, false, 'must not claim leadership');
   assert.strictEqual(r.connected, false);
@@ -145,7 +145,7 @@ ok('the connection timeout is generous enough for a slow panel link', () => {
   const out = inChild(`
     const leader = require('./lib/leader');
     console.log(JSON.stringify(leader.status()));
-  `, { MONGODB_URI: 'mongodb://127.0.0.1:1/none' });
+  `, { MONGODB_URI: 'mongodb://127.0.0.1:1/none', ENABLE_MONGO: '1' });
   const s = JSON.parse(out.split('\n').pop());
   assert.ok(s.connectTimeoutMs >= 15000, 'connect timeout is ' + s.connectTimeoutMs + 'ms');
   assert.strictEqual(s.connected, false);
