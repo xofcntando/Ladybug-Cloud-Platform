@@ -22,14 +22,18 @@ const MAX_REPLY = 2000;
 const MAX_BODY = 5 * 1024 * 1024; // 5 MB for images, text replies are cut much earlier
 const HTTP_TIMEOUT_MS = 5000;
 
-let cache = { mtime: 0, map: new Map() };
+let cache = { mtime: 0, map: new Map(), checkedAt: 0 };
+const STAT_TTL_MS = 750;
 const lastUsed = new Map(); // `${cmdId}:${sender}` -> timestamp
 
 function load() {
   if (!FILE) return cache.map;
+  const now = Date.now();
+  if (cache.checkedAt && now - cache.checkedAt < STAT_TTL_MS) return cache.map;
+  cache.checkedAt = now;
   let st;
   try { st = fs.statSync(FILE); } catch (e) {
-    if (cache.map.size) cache = { mtime: 0, map: new Map() };
+    if (cache.map.size) cache = { mtime: 0, map: new Map(), checkedAt: now };
     return cache.map;
   }
   if (st.mtimeMs === cache.mtime) return cache.map;
@@ -41,7 +45,7 @@ function load() {
       map.set(String(c.name).toLowerCase(), c);
       for (const a of c.aliases || []) map.set(String(a).toLowerCase(), c);
     }
-    cache = { mtime: st.mtimeMs, map };
+    cache = { mtime: st.mtimeMs, map, checkedAt: now };
   } catch (e) {
     console.error('[custom-commands] could not read commands file:', e.message);
   }
