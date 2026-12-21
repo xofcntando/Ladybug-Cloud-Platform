@@ -388,7 +388,7 @@ async function sendCard(sock, msg, extra, text, { image } = {}) {
 
   if (pic && text.length <= CAPTION_LIMIT) {
     try {
-      const sent = await sock.sendMessage(extra.from, { image: pic, caption: text }, { quoted: msg });
+      const sent = await sock.sendMessage(extra.from, { image: pic, caption: text, __noSplit: true }, { quoted: msg });
       return sent;
     } catch (e) {
       console.error('[menu] image caption failed, sending text:', e.message);
@@ -401,12 +401,12 @@ async function sendCard(sock, msg, extra, text, { image } = {}) {
     }
   }
 
-  return sock.sendMessage(extra.from, { text }, { quoted: msg });
+  return sock.sendMessage(extra.from, { text, __noSplit: true }, { quoted: msg });
 }
 
 /** Send a card as one plain text message — no banner, nothing split. */
 async function sendText(sock, msg, extra, text) {
-  return sock.sendMessage(extra.from, { text }, { quoted: msg });
+  return sock.sendMessage(extra.from, { text, __noSplit: true }, { quoted: msg });
 }
 
 /* ------------------------------------------------------------ navigation */
