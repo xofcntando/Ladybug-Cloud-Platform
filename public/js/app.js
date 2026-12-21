@@ -18,22 +18,52 @@ function toast(msg, kind = 'ok') {
   t._timer = setTimeout(() => (t.className = 'toast'), 3200);
 }
 
+const _apiCache = new Map();
+function _invalidateApiCache() { _apiCache.clear(); }
+
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
+  const method = String(opts.method || 'GET').toUpperCase();
+  const useCache = method === 'GET' && opts.cache !== false && !opts.body;
+  const ttl = opts.cacheTtl || 2500;
+  if (useCache) {
+    const hit = _apiCache.get(path);
+    if (hit && Date.now() - hit.at < ttl) return hit.data;
+  }
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), opts.timeout || 20000) : null;
+  const fetchOpts = {
     headers: { 'Content-Type': 'application/json' },
     credentials: 'same-origin',
     ...opts,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
-  });
-  let data = null;
-  try { data = await res.json(); } catch (e) { data = {}; }
-  if (res.status === 401 && state.user && !path.startsWith('/api/auth/')) {
-    // account no longer exists server-side (e.g. data reset) - send to login cleanly
-    state.user = null;
-    location.hash = '#/login';
+  };
+  delete fetchOpts.cache; delete fetchOpts.cacheTtl; delete fetchOpts.timeout;
+  if (ctrl) fetchOpts.signal = ctrl.signal;
+  try {
+    let res;
+    try {
+      res = await fetch(path, fetchOpts);
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('Request timed out');
+      throw e;
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = {}; }
+    if (res.status === 401 && state.user && !path.startsWith('/api/auth/')) {
+      // account no longer exists server-side (e.g. data reset) - send to login cleanly
+      state.user = null;
+      location.hash = '#/login';
+    }
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    if (method !== 'GET') _invalidateApiCache();
+    else if (useCache) {
+      if (_apiCache.size > 80) _apiCache.clear();
+      _apiCache.set(path, { at: Date.now(), data });
+    }
+    return data;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-  return data;
 }
 
 function timeAgo(ts) {
@@ -225,13 +255,17 @@ function renderNavCoins() {
 
 // live countdowns
 setInterval(() => {
+  if (document.hidden) return;
   document.querySelectorAll('[data-since]').forEach((el) => {
-    el.textContent = fmtLeft(Date.now() - Number(el.dataset.since));
+    const next = fmtLeft(Date.now() - Number(el.dataset.since));
+    if (el.textContent !== next) el.textContent = next;
   });
 }, 1000);
 setInterval(() => {
+  if (document.hidden) return;
   document.querySelectorAll('[data-left]').forEach((el) => {
-    el.textContent = fmtLeft(Number(el.dataset.left) - Date.now());
+    const next = fmtLeft(Number(el.dataset.left) - Date.now());
+    if (el.textContent !== next) el.textContent = next;
   });
 }, 30000);
 
@@ -328,6 +362,9 @@ async function navigate() {
   renderNav();
   refreshUnread();
 
+  if (window.LB_LAZY && window.LB_LAZY.ensureForPath) {
+    try { await window.LB_LAZY.ensureForPath(path); } catch (e) { /* module load failure falls back below */ }
+  }
   const fn = routes[path] || renderLanding;
   await fn();
   if (path === '/pricing' && $('#pricing')) $('#pricing').scrollIntoView();
@@ -1163,16 +1200,6 @@ const bulkSel = new Set();
 
 function bindBulk() {
   bulkSel.clear();
-  $$('.bot-card').forEach((card) => {
-    const cb = card.querySelector('.bot-pick');
-    if (!cb) return;
-    cb.onchange = () => {
-      if (cb.checked) bulkSel.add(card.dataset.id);
-      else bulkSel.delete(card.dataset.id);
-      card.classList.toggle('picked', cb.checked);
-      syncBulk();
-    };
-  });
   $$('#bulkBar [data-bulk]').forEach((btn) => {
     btn.onclick = () => runBulk(btn.dataset.bulk, btn);
   });
@@ -1321,11 +1348,25 @@ function botCard(b) {
 }
 
 function bindBotActions() {
-  $$('.bot-card').forEach((card) => {
-    const id = card.dataset.id;
-    card.querySelectorAll('[data-act]').forEach((btn) => {
-      btn.onclick = () => handleBotAction(id, btn.dataset.act, btn);
-    });
+  const grid = $('#botsGrid');
+  if (!grid || grid._lbActionsBound) return;
+  grid._lbActionsBound = true;
+  grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || !grid.contains(btn)) return;
+    const card = btn.closest('.bot-card');
+    if (!card) return;
+    handleBotAction(card.dataset.id, btn.dataset.act, btn);
+  });
+  grid.addEventListener('change', (e) => {
+    const cb = e.target.closest('.bot-pick');
+    if (!cb) return;
+    const card = cb.closest('.bot-card');
+    if (!card) return;
+    if (cb.checked) bulkSel.add(card.dataset.id);
+    else bulkSel.delete(card.dataset.id);
+    card.classList.toggle('picked', cb.checked);
+    syncBulk();
   });
 }
 
@@ -2256,6 +2297,7 @@ async function renderWebConsole() {
   // Typing and 'online' expire on their own, so repaint now and then.
   const repaintTimer = setInterval(() => {
     if (!$('#waList')) return clearInterval(repaintTimer);
+    if (document.hidden) return;
     paintList(); paintTop();
   }, 10000);
 
@@ -3092,25 +3134,36 @@ function openLogs(bot) {
     </div>`);
 
   const consoleEl = $('#console');
+  let lastLogKey = '';
   const load = async () => {
+    if (document.hidden || !document.body.contains(consoleEl)) return;
     try {
-      const r = await api(`/api/bots/${bot.id}/logs?limit=300`);
+      const r = await api(`/api/bots/${bot.id}/logs?limit=300`, { cache: false });
+      if (!document.body.contains(consoleEl)) return;
+      const key = r.logs.length ? `${r.logs.length}:${r.logs[r.logs.length - 1].t}:${r.logs[r.logs.length - 1].line.length}` : '0';
+      if (key === lastLogKey) return;
+      lastLogKey = key;
       if (!r.logs.length) {
         consoleEl.innerHTML = '<div class="ln out">No logs yet. Start the bot to see output.</div>';
         return;
       }
       const atBottom = consoleEl.scrollHeight - consoleEl.scrollTop - consoleEl.clientHeight < 60;
-      consoleEl.innerHTML = r.logs
+      const html = r.logs
         .map((l) => `<div class="ln ${l.stream === 'stderr' ? 'err' : 'out'}"><span class="ts">${new Date(l.t).toLocaleTimeString()}</span>${esc(l.line)}</div>`)
         .join('');
-      if (atBottom) consoleEl.scrollTop = consoleEl.scrollHeight;
+      const paint = () => {
+        if (!document.body.contains(consoleEl)) return;
+        consoleEl.innerHTML = html;
+        if (atBottom) consoleEl.scrollTop = consoleEl.scrollHeight;
+      };
+      if (window.requestAnimationFrame) requestAnimationFrame(paint); else paint();
     } catch (e) {
       consoleEl.innerHTML = `<div class="ln err">${esc(e.message)}</div>`;
     }
   };
   load();
   if (state.logTimer) clearInterval(state.logTimer);
-  state.logTimer = setInterval(load, 2500);
+  state.logTimer = setInterval(load, 3000);
 
   $('#clearLogs').onclick = async () => {
     await api(`/api/bots/${bot.id}/logs`, { method: 'DELETE' });
@@ -3122,17 +3175,21 @@ function openLogs(bot) {
 function startStatusPolling() {
   clearInterval(window._poll);
   window._poll = setInterval(async () => {
-    if (location.hash !== '#/dashboard' || $('#modalBack').classList.contains('show')) return;
+    if (document.hidden || location.hash !== '#/dashboard' || $('#modalBack').classList.contains('show')) return;
     try {
-      const data = await api('/api/bots');
+      const data = await api('/api/bots', { cache: false });
       const changed = JSON.stringify(data.bots.map((b) => [b.id, b.status, b.restarts])) !==
                       JSON.stringify(state.bots.map((b) => [b.id, b.status, b.restarts]));
       if (changed) {
         state.bots = data.bots;
         const grid = $('#botsGrid');
         if (grid) {
-          grid.innerHTML = state.bots.map(botCard).join('');
-          bindBotActions();
+          const paint = () => {
+            if (!document.body.contains(grid)) return;
+            grid.innerHTML = state.bots.map(botCard).join('');
+            bindBotActions();
+          };
+          if (window.requestAnimationFrame) requestAnimationFrame(paint); else paint();
         }
       }
     } catch (e) { /* ignore */ }
@@ -3469,7 +3526,7 @@ async function renderStatus() {
 
   await load();
   if (state.logTimer) clearInterval(state.logTimer);
-  state.logTimer = setInterval(load, 10000);
+  state.logTimer = setInterval(() => { if (!document.hidden) load(); }, 10000);
 }
 
 /* ---------------------------------------------------------------- admin */
@@ -4081,7 +4138,7 @@ async function renderSupport() {
     } catch (e) { /* ignore */ }
   };
   await load(true);
-  state.logTimer = setInterval(() => load(false), 8000);
+  state.logTimer = setInterval(() => { if (!document.hidden) load(false); }, 8000);
   const body = $('#chatBody');
   body.oninput = () => { $('#chatCount').textContent = `${body.value.length} / 2000`; };
   $('#chatForm').onsubmit = async (ev) => {
