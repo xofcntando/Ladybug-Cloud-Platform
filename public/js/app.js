@@ -3769,10 +3769,20 @@ async function adminOverview(el) {
         <div class="card"><h3>Memory</h3><p>RSS ${s.memory.rss} MB<br/>Heap ${s.memory.heap} MB</p></div>
         <div class="card"><h3>Database backup</h3><p>${!s.backup.enabled ? 'Not configured<br/><span style="font-size:12px">Set MONGODB_URI on the server to keep data across redeploys.</span>' : s.backup.ready ? `<span style="color:var(--ok)">Connected to MongoDB</span><br/>Last backup: ${s.backup.lastPushAt ? timeAgo(s.backup.lastPushAt) : 'pending'}${s.backup.restored ? `<br/>Restored on boot: ${s.backup.restored.users} users, ${s.backup.restored.bots} bots` : ''}` : `Not connected<br/><span style="font-size:12px;color:#ff8095">${esc(s.backup.lastError || '')}</span>`}</p></div>
         <div class="card"><h3>Bot Code</h3><p>${s.installed ? 'Installed' : 'Not installed'}<br/>Admins: ${s.admins}</p></div>
+        <div class="card"><h3>Bot runner</h3><p>${s.botRunner && s.botRunner.leader ? '<span style="color:var(--ok)">This server is running the bots</span>' : `Standby — bots are run by another instance${s.botRunner && s.botRunner.ownerHost ? ` (${esc(s.botRunner.ownerHost)})` : ''}`}<br/><span style="font-size:12px">${esc((s.botRunner && s.botRunner.reason) || '')}</span></p>${s.botRunner && !s.botRunner.leader ? '<button class="btn btn-sm" id="takeBotRunner">Make this server the bot runner</button>' : ''}</div>
       </div>`;
     el.querySelectorAll('[data-goto]').forEach((b) => {
       b.onclick = () => { state.adminTab = b.dataset.goto; paintAdminNav(); adminTabs(); };
     });
+    const takeBtn = el.querySelector('#takeBotRunner');
+    if (takeBtn) takeBtn.onclick = async () => {
+      takeBtn.disabled = true; takeBtn.textContent = 'Taking over...';
+      try {
+        const r = await api('/api/admin/bot-runner/takeover', { method: 'POST' });
+        toast(r.botRunner && r.botRunner.leader ? 'This server is now the bot runner' : 'Takeover requested', 'ok');
+        adminOverview(el);
+      } catch (e) { toast(e.message, 'err'); takeBtn.disabled = false; takeBtn.textContent = 'Make this server the bot runner'; }
+    };
   } catch (e) {
     el.innerHTML = `<div class="alert alert-error show">${esc(e.message)}</div>`;
   }
