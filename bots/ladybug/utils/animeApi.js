@@ -17,7 +17,7 @@ const PRIMARY = String(config.ladybugApiUrl || '').replace(/\/$/, '');
 const KEY = config.ladybugApiKey || '';
 
 // Last-resort legacy host, only used if the primary API rejects the request.
-const LEGACY = 'https://knightbotapi.stream';
+const LEGACY = 'https://lbapi.ntando.bbroot.com';
 
 /** Unwrap { result: ... } (legacy) or return the payload as-is (current). */
 function normalise(data) {
