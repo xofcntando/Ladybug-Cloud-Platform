@@ -170,7 +170,30 @@ const api = {
   search: (query, limit = 5) => call('/v1/yt/search', { params: { query, limit }, timeoutMs: 15000 }),
   transcript: (url) => call('/v1/yt/transcript', { params: { url, format: 'text' }, timeoutMs: 25000 }),
   play: (query, type = 'audio', quality = 360) => call('/v1/yt/play', { params: { query, type, quality }, timeoutMs: 30000 }),
-  universalDownload: (url, type = 'auto') => call('/api/download', { params: { url, type }, timeoutMs: 30000 }),
+  universalDownload: async (url, type = 'auto') => {
+    // The media pipeline is busy sometimes (503 "Download queue is full") or slow on a
+    // cold yt-dlp run. Retry with backoff and fall back to the v1 media endpoint, which
+    // reports the same queue and takes explicit audio/video types.
+    const audio = /^(mp3|audio|m4a)$/i.test(String(type));
+    const attempts = [
+      { path: '/api/download', params: { url, type }, timeoutMs: 60000 },
+      { path: '/api/download', params: { url, type }, timeoutMs: 90000 },
+      { path: '/v1/media/download', params: { url, type: audio ? 'audio' : 'video', quality: audio ? 192 : 720 }, timeoutMs: 120000 },
+    ];
+    let lastErr = null;
+    for (let i = 0; i < attempts.length; i++) {
+      const a = attempts[i];
+      try {
+        return await call(a.path, { params: a.params, timeoutMs: a.timeoutMs, cache: false });
+      } catch (e) {
+        lastErr = e;
+        const busy = e && (e.status === 503 || e.status === 429 || /queue is full|timed out/i.test(e.message || ''));
+        if (!busy && e && e.status && e.status >= 400 && e.status < 500) throw e;
+        if (i < attempts.length - 1) await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+      }
+    }
+    throw lastErr || new Error('Ladybug API download failed');
+  },
   ytAudio: (query) => call('/api/download/ytaudio', { params: { query }, timeoutMs: 30000 }),
   ytVideo: (query, format = '720') => call('/api/download/ytmp4', { params: { query, format }, timeoutMs: 30000 }),
   ask: (q, system) => call('/v1/ai/ask', { params: { q, system }, timeoutMs: 30000, cache: false }),
