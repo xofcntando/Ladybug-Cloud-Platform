@@ -78,13 +78,13 @@ module.exports = {
 
     // Ladybug Mini media API (song/video/tiktok/facebook/instagram downloaders)
     // Change once here — all media commands read from this.
-    mediaApiUrl: (process.env.YT_API_URL || 'https://knightbotapi.stream').replace(/\/$/, ''),
+    mediaApiUrl: (process.env.YT_API_URL || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, ''),
     mediaApiKey: process.env.YT_API_KEY || process.env.LADYBUG_API_KEY || 'lb_admin_unlimited_6774e4d649fe8567b7e9dee1',
     // Ladybug public API (reactions GIFs, etc.) — powered by Ntandomods
-    ladybugApiUrl: (process.env.LADYBUG_API_URL || 'https://knightbotapi.stream').replace(/\/$/, ''),
+    ladybugApiUrl: (process.env.LADYBUG_API_URL || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, ''),
     ladybugApiKey: process.env.LADYBUG_API_KEY || 'lb_admin_unlimited_6774e4d649fe8567b7e9dee1',
     // Backward-compatible aliases (older modules may still read these keys)
-    knightApiUrl: (process.env.LADYBUG_API_URL || 'https://knightbotapi.stream').replace(/\/$/, ''),
+    knightApiUrl: (process.env.LADYBUG_API_URL || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, ''),
     knightApiKey: process.env.LADYBUG_API_KEY || 'knight',
     princeApiUrl: (process.env.PRINCE_API_URL || 'https://api.princetechn.com').replace(/\/$/, ''),
     princeApiKey: process.env.PRINCE_API_KEY || 'prince',
