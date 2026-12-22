@@ -493,7 +493,7 @@ const APIs = {
   
   ladybugBase() {
     const config = require('../config');
-    return (config.ladybugApiUrl || config.knightApiUrl || 'https://knightbotapi.stream').replace(/\/$/, '');
+    return (config.ladybugApiUrl || config.knightApiUrl || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, '');
   },
 
   ladybugKey() {
@@ -571,7 +571,7 @@ const APIs = {
     const config = require('../config');
     const kind = String(type || '').trim().toLowerCase();
     if (!kind) throw new Error('GIF type required');
-    const base = (config.ladybugApiUrl || config.knightApiUrl || 'https://knightbotapi.stream').replace(/\/$/, '');
+    const base = (config.ladybugApiUrl || config.knightApiUrl || 'https://lbapi.ntando.bbroot.com').replace(/\/$/, '');
     const key = config.ladybugApiKey || config.knightApiKey || config.mediaApiKey || 'knight';
     const response = await api.get(`${base}/api/gif/${encodeURIComponent(kind)}`, {
       params: { apikey: key },
