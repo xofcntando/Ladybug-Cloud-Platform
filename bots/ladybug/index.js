@@ -290,12 +290,23 @@ async function startBotInner() {
     getMessage: async () => undefined, // Don't load messages from store
     cachedGroupMetadata: async (jid) => handler.peekGroupMetadata(jid),
     useCachedGroupMetadata: true,
+    // v7 connection tuning + never fetch broadcast/status/newsletter traffic
+    shouldIgnoreJid: (jid) => {
+      if (!jid || typeof jid !== 'string') return true;
+      return jid.includes('@broadcast') || jid.includes('status.broadcast') || jid.includes('@newsletter');
+    },
+    defaultQueryTimeoutMs: 60000,
+    connectTimeoutMs: 60000,
+    keepAliveIntervalMs: 30000,
+    retryRequestDelayMs: 2000,
   });
 
   sock.rawGroupMetadata = sock.groupMetadata.bind(sock);
   try { require('./utils/humanize').markSocket(sock); } catch (e) { console.error('[micro]', e.message); } // Ladybug Micro
       try { require('./utils/autopilot').install(sock); } catch (e) { console.error('[micro-autopilot]', e.message); } // Ladybug Micro autopilot
   try { require('./utils/premiummark').markSocket(sock); } catch (e) { console.error('[micro-mark]', e.message); } // Ladybug Micro premium mark
+  // Outbound safety layer: strips internal flags, blocks system JIDs, paces sends, dedupes spam.
+  try { require('./utils/safeSend').install(sock); } catch (e) { console.error('[safe-send]', e.message); }
 
   // Track the live socket so reconnects can dispose it first.
   currentSock = sock;
@@ -344,45 +355,45 @@ async function startBotInner() {
     }
 
     if (connection === 'close') {
-      const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const errorMessage = lastDisconnect?.error?.message || 'Unknown error';
+      const loggedOut = statusCode === DisconnectReason.loggedOut || statusCode === 401;
+      console.log(`[connection] closed code=${statusCode || 'none'} reason=${errorMessage}`);
 
-      // Suppress verbose error output for common stream / gateway errors
-      if (statusCode === 515 || statusCode === 503 || statusCode === 502 || statusCode === 504 || statusCode === 408) {
-        console.log(`⚠️ Connection closed (${statusCode}). Reconnecting...`);
-      } else {
-        console.log('Connection closed due to:', errorMessage, '\nReconnecting:', shouldReconnect);
+      if (loggedOut) {
+        console.log('❌ Logged out (401) — not reconnecting. Generate a fresh session (SESSION_ID) and redeploy.');
+        return;
       }
 
-      if (shouldReconnect) {
-        // A corrupt/invalid session can never recover by reconnecting — stop
-        // instead of burning CPU and spamming WhatsApp.
-        const fatal = /invalid private key|bad mac|invalid session|decryption failed|unsupported state/i.test(
-          String(errorMessage)
-        );
-        if (fatal) {
-          console.log('❌ Session is invalid or corrupt — not reconnecting.');
-          console.log('   Generate a fresh session and update this bot.');
-          process.exit(1);
-        }
-
-        reconnectAttempts += 1;
-        // 409 / "conflict" = another connection holds these creds. Back off
-        // hard so the stale session expires instead of hammering WhatsApp.
-        const isConflict =
-          statusCode === 409 || /conflict/i.test(String(errorMessage));
-        let delay;
-        if (isConflict) {
-          delay = Math.min(60000, 8000 * reconnectAttempts);
-          console.log(`⚠️ Session conflict detected — waiting ${Math.round(delay / 1000)}s before retry`);
-        } else {
-          delay = Math.min(30000, 3000 * reconnectAttempts);
-        }
-        scheduleReconnect(delay);
-      } else {
-        console.log('❌ Logged out — not reconnecting. Generate a new session.');
+      // A corrupt/invalid session can never recover by reconnecting — stop
+      // instead of burning CPU and spamming WhatsApp.
+      const fatal = /invalid private key|bad mac|invalid session|decryption failed|unsupported state/i.test(
+        String(errorMessage)
+      );
+      if (fatal) {
+        console.log('❌ Session is invalid or corrupt — not reconnecting.');
+        console.log('   Generate a fresh session and update this bot.');
+        process.exit(1);
       }
+
+      reconnectAttempts += 1;
+      let delay;
+      if (statusCode === 515 || statusCode === DisconnectReason.restartRequired) {
+        // 515 = restart required after pairing / protocol change: restart immediately.
+        console.log('⚠️ Connection closed (515 restart required) — restarting socket now.');
+        delay = 1000;
+      } else if (statusCode === 409 || /conflict/i.test(String(errorMessage))) {
+        // 409 / conflict = another connection holds these creds. Back off hard.
+        delay = Math.min(60000, 8000 * reconnectAttempts);
+        console.log(`⚠️ Session conflict (409) — waiting ${Math.round(delay / 1000)}s before retry`);
+      } else if (statusCode === 428 || statusCode === 440) {
+        delay = Math.min(30000, 5000 * reconnectAttempts);
+        console.log(`⚠️ Connection closed (${statusCode}${statusCode === 428 ? ' precondition/rate' : ' conflict/restart'}) — retrying in ${Math.round(delay / 1000)}s`);
+      } else {
+        delay = Math.min(30000, 3000 * reconnectAttempts);
+        console.log(`⚠️ Connection closed (${statusCode || 'network'}) — reconnecting in ${Math.round(delay / 1000)}s`);
+      }
+      scheduleReconnect(delay);
     } else if (connection === 'open') {
       reconnectAttempts = 0;
       console.log('\n✅ Bot connected successfully!');
@@ -412,7 +423,7 @@ async function startBotInner() {
       // Cleanup old chats (keep only active ones, e.g., last touched <1 day)
       const now = Date.now();
       for (const [jid, chatMsgs] of store.messages.entries()) {
-        const timestamps = Array.from(chatMsgs.values()).map(m => m.messageTimestamp * 1000 || 0);
+        const timestamps = Array.from(chatMsgs.values()).map(m => require('./utils/messageParse').timestampMs(m.messageTimestamp));
         if (timestamps.length > 0 && now - Math.max(...timestamps) > 24 * 60 * 60 * 1000) { // 1 day old chat
           store.messages.delete(jid);
         }
@@ -470,8 +481,8 @@ async function startBotInner() {
       // "Message yourself" chat) to a linked device as "append". Accept those when they are
       // fresh (< 60s) and sent by this account, otherwise chatting with your own number never works.
       if (type !== 'notify') {
-        const ts = Number(msg.messageTimestamp?.toNumber ? msg.messageTimestamp.toNumber() : msg.messageTimestamp) || 0;
-        const fresh = ts > 0 && Date.now() - ts * 1000 < 60 * 1000;
+        const ts = require('./utils/messageParse').timestampMs(msg.messageTimestamp);
+        const fresh = ts > 0 && Date.now() - ts < 60 * 1000;
         if (!(msg.key.fromMe && fresh)) continue;
       }
 
@@ -486,9 +497,9 @@ async function startBotInner() {
 
       // Timestamp validation: Only process messages within last 5 minutes
       const MESSAGE_AGE_LIMIT = 5 * 60 * 1000; // 5 minutes in milliseconds
-      let messageAge = 0;
-      if (msg.messageTimestamp) {
-        messageAge = Date.now() - (msg.messageTimestamp * 1000);
+      const msgTs = require('./utils/messageParse').timestampMs(msg.messageTimestamp);
+      if (msgTs > 0) {
+        const messageAge = Date.now() - msgTs;
         if (messageAge > MESSAGE_AGE_LIMIT) {
           // Message is too old, skip processing
           continue;
