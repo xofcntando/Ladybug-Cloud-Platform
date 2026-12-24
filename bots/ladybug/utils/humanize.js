@@ -177,10 +177,15 @@ function humanizeSocket(sock) {
   if (!paced || paced.__lbNoSplit || typeof paced.sendMessage !== 'function') return paced;
   const wrapped = Object.create(paced);
   wrapped.sendMessage = (jid, content, options) => {
-    if (content && typeof content === 'object' && content.__noSplit) {
-      const clean = { ...content };
-      delete clean.__noSplit;
-      return sock.sendMessage(jid, clean, options);
+    if (content && typeof content === 'object' && !Buffer.isBuffer(content)) {
+      const keys = Object.keys(content);
+      if (keys.some((k) => k.startsWith('_'))) {
+        const noSplit = content.__noSplit === true;
+        const clean = { ...content };
+        for (const k of keys) if (k.startsWith('_')) delete clean[k];
+        if (noSplit) return sock.sendMessage(jid, clean, options);
+        return paced.sendMessage(jid, clean, options);
+      }
     }
     return paced.sendMessage(jid, content, options);
   };

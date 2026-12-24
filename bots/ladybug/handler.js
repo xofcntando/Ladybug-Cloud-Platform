@@ -25,6 +25,15 @@ const APIs = require('./utils/api');
 const { resolveJoinLeaveTarget, toMention } = require('./utils/funHelpers');
 const { rememberFromMessage, rememberContact } = require('./utils/nameCache');
 const groupStatusTracker = require('./utils/groupStatusTracker');
+const {
+  unwrapMessage,
+  extractBody,
+  resolveSenderJid,
+  rememberMapping,
+  pnFromCache,
+  lidFromCache,
+  localPart,
+} = require('./utils/messageParse');
 
 // Group metadata cache to prevent rate limiting
 const groupMetadataCache = new Map();
@@ -70,20 +79,10 @@ const getAntibadwordSticker = async () => {
   return antibadwordStickerCache;
 };
 
-// Unwrap WhatsApp containers (ephemeral, view once, etc.)
+// Unwrap WhatsApp containers (ephemeral, view once, deviceSent, edited, etc.)
 const getMessageContent = (msg) => {
   if (!msg || !msg.message) return null;
-  
-  let m = msg.message;
-  
-  // Common wrappers in modern WhatsApp
-  if (m.ephemeralMessage) m = m.ephemeralMessage.message;
-  if (m.viewOnceMessageV2) m = m.viewOnceMessageV2.message;
-  if (m.viewOnceMessage) m = m.viewOnceMessage.message;
-  if (m.documentWithCaptionMessage) m = m.documentWithCaptionMessage.message;
-  
-  // You can add more wrappers if needed later
-  return m;
+  return unwrapMessage(msg.message);
 };
 
 // Cached group metadata getter with rate limit handling (for non-admin checks)
@@ -232,17 +231,18 @@ const rememberSelf = (sock) => {
 
 const isOwner = (sender) => {
   if (!sender) return false;
-  if (selfIds.has(String(sender).split(':')[0].split('@')[0])) return true;
-  
-  // Normalize sender JID to handle LID
-  const normalizedSender = normalizeJidWithLid(sender);
-  const senderNumber = normalizeJid(normalizedSender);
-  
-  // Check against owner numbers
-  return config.ownerNumber.some(owner => {
-    const normalizedOwner = normalizeJidWithLid(owner.includes('@') ? owner : `${owner}@s.whatsapp.net`);
-    const ownerNumber = normalizeJid(normalizedOwner);
-    return ownerNumber === senderNumber;
+  if (selfIds.has(localPart(sender))) return true;
+
+  // Compare every known form of the sender (PN + LID) with every form of each owner number.
+  const senderNumbers = new Set(
+    [sender, ...buildComparableIds(sender), normalizeJidWithLid(sender)]
+      .filter(Boolean)
+      .map((j) => normalizeJid(j))
+  );
+  return config.ownerNumber.some((owner) => {
+    const ownerJid = String(owner).includes('@') ? String(owner) : `${String(owner).replace(/\D/g, '')}@s.whatsapp.net`;
+    const ownerForms = [ownerJid, ...buildComparableIds(ownerJid), normalizeJidWithLid(ownerJid)];
+    return ownerForms.some((form) => form && senderNumbers.has(normalizeJid(form)));
   });
 };
 
@@ -289,6 +289,10 @@ const getLidMappingValue = (user, direction) => {
     const value = raw ? JSON.parse(raw) : null;
     if (lidMappingCache.size > 5000) lidMappingCache.clear();
     lidMappingCache.set(cacheKey, value || null);
+    if (value) {
+      if (direction === 'lidToPn') rememberMapping(`${user}@lid`, `${value}@s.whatsapp.net`);
+      else rememberMapping(`${value}@lid`, `${user}@s.whatsapp.net`);
+    }
     return value || null;
   } catch (error) {
     if (lidMappingCache.size > 5000) lidMappingCache.clear();
@@ -354,13 +358,15 @@ const buildComparableIds = (jid) => {
     const isLidServer = normalizedServer === 'lid' || normalizedServer === 'hosted.lid';
     
     if (isPnServer) {
-      const lidUser = getLidMappingValue(decoded.user, 'pnToLid');
+      const cachedLid = lidFromCache(jidEncode(decoded.user, normalizedServer));
+      const lidUser = cachedLid ? localPart(cachedLid) : getLidMappingValue(decoded.user, 'pnToLid');
       if (lidUser) {
         const lidServer = normalizedServer === 'hosted' ? 'hosted.lid' : 'lid';
         variants.add(jidEncode(lidUser, lidServer));
       }
     } else if (isLidServer) {
-      const pnUser = getLidMappingValue(decoded.user, 'lidToPn');
+      const cachedPn = pnFromCache(jidEncode(decoded.user, normalizedServer));
+      const pnUser = cachedPn ? localPart(cachedPn) : getLidMappingValue(decoded.user, 'lidToPn');
       if (pnUser) {
         const pnServer = normalizedServer === 'hosted.lid' ? 'hosted' : 's.whatsapp.net';
         variants.add(jidEncode(pnUser, pnServer));
@@ -571,18 +577,27 @@ const handleMessage = async (sock, msg) => {
     // caches them for a couple of seconds.
     const msgGroupSettings = isGroup ? database.getGroupSettings(from) : null;
 
-    // fromMe used to always become phone@s.whatsapp.net, while pay/mentions store coins on @lid
-    let sender = msg.key.fromMe
-      ? (sock.user.id || '').split(':')[0] + '@s.whatsapp.net'
-      : msg.key.participant || msg.key.remoteJid;
-    if (msg.key.fromMe && sock.user && isGroup) {
-      const pn = (sock.user.id || '').split(':')[0] + '@s.whatsapp.net';
-      const lid = sock.user.lid;
-      const ids = [pn, lid];
-      const p = findParticipant(groupMetadata?.participants || [], [sock.user.id, lid, pn]);
-      if (p) ids.push(p.lid, p.id, p.userJid);
-      sender = linkJids(from, ids) || lid || pn;
+    // fromMe used to always become phone@s.whatsapp.net, while pay/mentions store coins on @lid.
+    // Incoming Android senders are often LID-addressed in Baileys v7, so resolve to a phone JID
+    // (participantAlt / remoteJidAlt / senderPn / signalRepository mapping) before permission checks.
+    let sender;
+    if (msg.key.fromMe) {
+      sender = (sock.user.id || '').split(':')[0] + '@s.whatsapp.net';
+      if (sock.user && isGroup) {
+        const pn = (sock.user.id || '').split(':')[0] + '@s.whatsapp.net';
+        const lid = sock.user.lid;
+        const ids = [pn, lid];
+        const p = findParticipant(groupMetadata?.participants || [], [sock.user.id, lid, pn]);
+        if (p) ids.push(p.lid, p.id, p.userJid);
+        sender = linkJids(from, ids) || lid || pn;
+      }
+    } else {
+      sender = await resolveSenderJid(sock, msg, async (lid) => {
+        const pn = getLidMappingValue(localPart(lid), 'lidToPn');
+        return pn ? `${pn}@s.whatsapp.net` : null;
+      });
     }
+    if (sender && !sender.includes('@')) sender = `${sender}@s.whatsapp.net`;
 
     // PM Blocker — warn + auto-block non-owner/sudo DMs
     if (!isGroup && !msg.key.fromMe) {
@@ -756,19 +771,8 @@ const handleMessage = async (sock, msg) => {
       return;
     }
 
-    // Get message body from unwrapped content
-    let body = '';
-    if (content.conversation) {
-      body = content.conversation;
-    } else if (content.extendedTextMessage) {
-      body = content.extendedTextMessage.text || '';
-    } else if (content.imageMessage) {
-      body = content.imageMessage.caption || '';
-    } else if (content.videoMessage) {
-      body = content.videoMessage.caption || '';
-    }
-    
-    body = (body || '').trim();
+    // Get message body from unwrapped content (all Android content types)
+    let body = extractBody(content);
     
     // Check antiall protection (owner only feature)
     if (isGroup) {
