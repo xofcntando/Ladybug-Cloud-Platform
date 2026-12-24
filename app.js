@@ -1610,7 +1610,7 @@ app.post('/api/admin/releases/:id/deactivate', requireAdmin, (req, res) => {
 
 // ---------------------------------------------------------------- user bots
 app.get('/api/bots', requireAuth, (req, res) => {
-  const list = team.botsForUser(req.user).map((b) => botView(b, req.user));
+  const list = team.botsForUser(req.user).filter((b) => !b.guardian).map((b) => botView(b, req.user));
   res.json({
     bots: list,
     limit: billing.botLimitFor(req.user),
@@ -2495,6 +2495,7 @@ app.post('/api/web/accounts/link', requireAuth, (req, res) => {
   if (!job) return res.status(404).json({ error: 'Pairing job not found or expired. Start again.' });
   if (job.status !== 'ready' || !job.sessionId) return res.status(409).json({ error: 'WhatsApp has not confirmed the link yet.' });
   const existing = db.listBots().find((x) => x.sessionId === job.sessionId);
+  if (existing && existing.guardian) return res.status(409).json({ error: 'That number is a Parental Guide device and cannot be opened as a normal account.' });
   if (existing && existing.userId === req.user.id) {
     return res.json({ ok: true, account: accountView(existing), note: 'This number was already linked.' });
   }
@@ -2523,7 +2524,7 @@ app.post('/api/web/accounts/restore', requireAuth, (req, res) => {
 try {
   for (const b of db.listBots()) {
     const u = db.findUserById(b.userId);
-    if (u && b.sessionId) devices.record(u, { sessionId: b.sessionId, source: 'bot', botId: b.id });
+    if (u && b.sessionId && !b.guardian) devices.record(u, { sessionId: b.sessionId, source: 'bot', botId: b.id });
   }
 } catch (e) { console.error('[devices] backfill failed:', e.message); }
 
@@ -3379,6 +3380,25 @@ app.get(['/download/whatsapp', '/downloads/ladybug-whatsapp.apk'], (req, res) =>
 app.get('/downloads/version.json', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'downloads', 'version.json'));
+});
+
+// ---------------------------------------------------------------- Parental Guide
+const parentalGuide = require('./lib/parental');
+parentalGuide.configure({
+  email: async (userId, subject, text) => {
+    const u = db.findUserById(userId);
+    if (!u || !u.email || !mailer.validEmail(u.email)) return { ok: false };
+    return mailer.send({
+      to: u.email, subject,
+      html: mailer.layout({ title: subject, preheader: String(text).split('\n')[0].slice(0, 120), body: '<p style="margin:0;white-space:pre-line;">' + String(text).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</p>', cta: { label: 'Open Parental Guide', url: mailer.cfg.appUrl + '/#/parental' } }),
+      text: String(text), template: 'parental',
+    });
+  },
+});
+setInterval(() => { try { parentalGuide.tick(); } catch (e) { console.error('[parental] tick failed:', e.message); } }, 60_000).unref();
+require('./lib/parental-routes').mount({
+  app, requireAuth, db, bots, devices, sessiongen, sessioninfo, pairOwners, billing, uid,
+  startBotFor, deleteBotFor, wipeSessionFolder,
 });
 
 // ---------------------------------------------------------------- disk cleaner
