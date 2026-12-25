@@ -5,6 +5,7 @@
 const config = require('./config');
 const { sendBranded, brandSocket } = require('./utils/brandReply');
 const humanize = require('./utils/humanize');
+const microMenu = require('./utils/micromenu');
 const microPremiumMark = require('./utils/premiummark');
 const microPlus = require('./utils/plus');
 const microAutopilot = require('./utils/autopilot');
@@ -1163,7 +1164,7 @@ const handleMessage = async (sock, msg) => {
     // Execute command
     console.log(`Executing command: ${commandName} from ${sender}`);
     
-    await microAutopilot.run(sock, msg, commandName, async () => command.execute(sock, msg, args, {
+    await microAutopilot.run(sock, msg, commandName, async () => microMenu.pick(commandName, command).execute(sock, msg, args, {
       from,
       sender,
       isGroup,
