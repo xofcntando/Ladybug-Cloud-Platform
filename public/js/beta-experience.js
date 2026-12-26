@@ -335,12 +335,8 @@
     document.body.appendChild(f);
     stackFab(f);
 
-    var s = store(KEY_WELCOME);
-    if (!s.get()) {
-      var open = function () { if (!isChromeFree()) openWelcome(true); };
-      if (window.requestIdleCallback) window.requestIdleCallback(open, { timeout: 2200 });
-      else setTimeout(open, 1200);
-    }
+    // The welcome sheet no longer opens by itself: it covered the landing page and the pricing.
+    // It stays one click away through the ribbon's "What's new" button.
   }
 
   function scheduleBoot() {

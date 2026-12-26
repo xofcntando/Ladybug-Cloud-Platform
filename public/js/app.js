@@ -775,6 +775,21 @@ async function renderLanding() {
           <a href="#/register" class="btn btn-block">Start free trial</a>
         </div>
       </div>
+      <div class="plan-table-wrap reveal" role="region" aria-label="Plan comparison" tabindex="0">
+        <table class="plan-table">
+          <thead><tr><th scope="col">What you get</th><th scope="col">Free trial</th><th scope="col">Starter</th><th scope="col" class="pt-hot">Pro</th><th scope="col">Studio</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Price</th><td>$0 / 7 days</td><td>$${price} / month</td><td class="pt-hot">$8 / month</td><td>$20 / month</td></tr>
+            <tr><th scope="row">Bots</th><td>1</td><td>1</td><td class="pt-hot">3</td><td>10</td></tr>
+            <tr><th scope="row">Messages / month</th><td>2,000</td><td>10,000</td><td class="pt-hot">60,000</td><td>300,000</td></tr>
+            <tr><th scope="row">AI replies / month</th><td>200</td><td>1,000</td><td class="pt-hot">6,000</td><td>30,000</td></tr>
+            <tr><th scope="row">Chat history</th><td>7 days</td><td>30 days</td><td class="pt-hot">90 days</td><td>1 year</td></tr>
+            <tr><th scope="row">API Pass</th><td>&ndash;</td><td>&ndash;</td><td class="pt-hot">Included</td><td>Included</td></tr>
+            <tr><th scope="row">Runs 24/7</th><td>Yes</td><td>Yes</td><td class="pt-hot">Yes</td><td>Yes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="plan-table-note">Not ready to pay? Claim 20 free coins a day and keep one bot online for nothing.</p>
     </div>
   </section>
 

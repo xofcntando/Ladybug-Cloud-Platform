@@ -1,0 +1,11 @@
+/* Plan comparison table (landing page) */
+.plan-table-wrap{margin-top:32px;overflow-x:auto;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:16px;background:rgba(255,255,255,.02)}
+.plan-table{width:100%;border-collapse:collapse;min-width:560px;font-size:15px}
+.plan-table th,.plan-table td{padding:13px 16px;text-align:center;border-bottom:1px solid rgba(255,255,255,.07)}
+.plan-table thead th{font-weight:700;font-size:14px;letter-spacing:.02em}
+.plan-table tbody th{text-align:left;font-weight:500;opacity:.85}
+.plan-table tbody tr:last-child th,.plan-table tbody tr:last-child td{border-bottom:0}
+.plan-table .pt-hot{background:rgba(139,92,246,.12);font-weight:600}
+.plan-table-note{text-align:center;margin:16px 0 0;opacity:.75;font-size:14px}
+html[data-lb-theme="light"] .plan-table-wrap{border-color:rgba(0,0,0,.1);background:#fff}
+html[data-lb-theme="light"] .plan-table th,html[data-lb-theme="light"] .plan-table td{border-bottom-color:rgba(0,0,0,.08)}
