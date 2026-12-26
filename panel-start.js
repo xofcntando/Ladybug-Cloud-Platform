@@ -4,7 +4,12 @@ const fs = require('fs');
 const path = require('path');
 process.chdir(__dirname);
 const botDir = path.join(__dirname, 'bots', 'ladybug');
-const env = { ...process.env, PUPPETEER_SKIP_DOWNLOAD: 'true', NPM_CONFIG_DANGEROUSLY_ALLOW_ALL_SCRIPTS: 'true' };
+const containerRoot = path.resolve(__dirname, '..', '..');
+const npmCache = process.env.NPM_CACHE_DIR || path.join(containerRoot, '.npm-cache');
+// The panel sets NPM_CONFIG_CACHE=/tmp/npm-cache, but /tmp is a 100 MB tmpfs.
+// A full bot install is ~500 MB, so keep the cache on the container disk.
+try { fs.rmSync('/tmp/npm-cache', { recursive: true, force: true }); } catch (e) { /* ignore */ }
+const env = { ...process.env, PUPPETEER_SKIP_DOWNLOAD: 'true', NPM_CONFIG_DANGEROUSLY_ALLOW_ALL_SCRIPTS: 'true', NPM_CONFIG_CACHE: npmCache, npm_config_cache: npmCache, TMPDIR: path.join(containerRoot, '.tmp'), npm_config_tmp: path.join(containerRoot, '.tmp') };
 
 // Auto-clear disk BEFORE anything else runs. On a panel-hosted container the disk limit is
 // small and hard: when it fills, session writes fail with ENOSPC and every bot on the box
@@ -23,8 +28,15 @@ try {
   console.error('[panel-start] disk auto-clear skipped:', e.message);
 }
 
-if (fs.existsSync(path.join(botDir, 'package.json')) && !fs.existsSync(path.join(botDir, 'node_modules'))) {
+const botDepsReady = () => {
+  try {
+    return fs.existsSync(path.join(botDir, 'node_modules', 'pino', 'package.json')) &&
+      fs.existsSync(path.join(botDir, 'node_modules', '@napi-rs', 'canvas', 'package.json'));
+  } catch (e) { return false; }
+};
+if (fs.existsSync(path.join(botDir, 'package.json')) && !botDepsReady()) {
   console.log('[panel-start] installing bot dependencies (first start only, this can take a few minutes)...');
+  try { fs.rmSync(path.join(botDir, 'node_modules'), { recursive: true, force: true }); } catch (e) { /* ignore */ }
   const r = spawnSync('npm', ['install', '--omit=dev', '--no-audit', '--no-fund', '--maxsockets=2', '--legacy-peer-deps'], { cwd: botDir, stdio: 'inherit', env });
   if (r.status !== 0) console.error('[panel-start] bot dependency install exited with', r.status, '(platform will still start)');
 }
