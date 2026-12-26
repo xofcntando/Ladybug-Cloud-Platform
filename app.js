@@ -3349,6 +3349,7 @@ require('./lib/public-api')({
 });
 
 // ---------------------------------------------------------------- static
+const mongoSyncStatus = () => require('./lib/mongo-sync').status();
 app.get('/healthz', (req, res) => {
   const mem = process.memoryUsage();
   const allBots = db.listBots();
@@ -3360,6 +3361,14 @@ app.get('/healthz', (req, res) => {
     load: os.loadavg().map((n) => Math.round(n * 100) / 100),
     botsRunning: allBots.filter((b) => bots.status(b.id).running).length,
     botsTotal: allBots.length,
+    // Diagnostics only: no credentials (the URI is reduced to its host, errors are scrubbed).
+    mongo: (() => {
+      const scrub = (t) => String(t || '').replace(/mongodb(\+srv)?:\/\/[^\s]+/gi, 'mongodb://***').slice(0, 300) || null;
+      const ms = mongoSyncStatus(), ld = leader.status();
+      const raw = process.env.MONGODB_URI || process.env.MONGO_URL || '';
+      let host = null; try { host = raw ? raw.replace(/^mongodb(\+srv)?:\/\//, '').replace(/^[^@]*@/, '').split(/[\/?]/)[0] : null; } catch (e) {}
+      return { uriSet: !!raw, uriHost: host, uriHasRawAt: /^mongodb(\+srv)?:\/\/[^/]*@[^/]*@/.test(raw), enabled: ms.enabled, connected: ms.connected, ready: ms.ready, restored: ms.restored, syncError: scrub(ms.lastError), leader: ld.leader, leaderReason: scrub(ld.reason), leaderError: scrub(ld.lastError) };
+    })(),
     botCodeInstalled: bots.botCodeInstalled(),
   });
 });
