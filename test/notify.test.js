@@ -73,10 +73,10 @@ console.log('WhatsApp notifications');
   const idx = read('public/index.html'), sw = read('public/sw.js');
   ok('index loads notify.js before the console, plus the new layout stylesheet', () => {
     assert.ok(idx.indexOf('/js/notify.js') > 0 && idx.indexOf('/js/notify.js') < idx.indexOf('/js/app.js'));
-    assert.ok(idx.includes('/css/console-pro.css') && idx.indexOf('console-pro.css') > idx.indexOf('style.css'));
+    assert.ok(idx.includes('/css/bundle.css'), 'the single minified bundle carries style.css + console-pro.css');
   });
   ok('service worker precaches the new files and opens the tapped chat', () => {
-    for (const f of ['/css/console-pro.css', '/js/notify.js', '/img/badge-96.png']) assert.ok(sw.includes("'" + f + "'"), f);
+    for (const f of ['/css/bundle.css', '/js/notify.js', '/img/badge-96.png']) assert.ok(sw.includes("'" + f + "'"), f);
     assert.ok(sw.includes("e.action === 'read'") && sw.includes('lb-open-chat'));
   });
   ok('console uses the notifier, badge, deep link and data downloads', () => {

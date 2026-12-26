@@ -2270,6 +2270,8 @@ app.post('/api/bots/:id/web/labels', requireAuth, ownWeb('labelCreate'));
 app.post('/api/bots/:id/web/labels/assign', requireAuth, ownWeb('labelAssign'));
 app.put('/api/bots/:id/web/labels/:labelId', requireAuth, ownWeb('labelUpdate'));
 app.delete('/api/bots/:id/web/labels/:labelId', requireAuth, ownWeb('labelDelete'));
+app.get('/api/bots/:id/web/media/raw', requireAuth, (req, res) => { const b = ownBot(req, res); if (b) webconsole.mediaRaw(b, req, res); });
+app.get('/api/bots/:id/web/media/list', requireAuth, (req, res) => { const b = ownBot(req, res); if (b) webconsole.mediaList(b, req, res); });
 app.get('/api/bots/:id/web/media', requireAuth, (req, res) => { const b = ownBot(req, res); if (b) webconsole.media(b, req, res); });
 app.post('/api/bots/:id/web/sendmedia', requireAuth, (req, res) => { const b = ownBot(req, res, 'agent'); if (b) webconsole.sendMedia(b, req, res); });
 app.post('/api/bots/:id/web/sendpoll', requireAuth, (req, res) => { const b = ownBot(req, res, 'agent'); if (b) webconsole.rich('sendPoll', ['jid', 'name', 'options', 'multi'])(b, req, res); });
