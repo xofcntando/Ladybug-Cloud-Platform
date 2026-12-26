@@ -148,24 +148,46 @@
             const r = await api('/api/session/pair/' + job.id);
             show(r.job, out);
             if (r.job.status === 'error') { stopPair(); reset(); }
-            if (r.job.status === 'ready') {
+            if (r.job.status === 'ready' && r.job.sessionId) {
               stopPair();
-              out.innerHTML = '<div class="pair-wait">Linked. Setting up the account…</div>';
-              try {
-                const res = await api('/api/web/accounts/link', { method: 'POST', body: { jobId: job.id, name } });
-                pair.job = null;
-                toast(res.start === 'started' ? 'Device linked. Starting…' : 'Linked, but: ' + res.start, res.start === 'started' ? 'ok' : 'err');
-                close(); go(res.account.id);
-                if (res.account.id === ctx.bot.id) refresh();
-              } catch (e) { out.innerHTML = `<div class="pair-err">${esc(e.message)}</div>`; reset(); }
+              finishLink(job.id, name, out, btn, reset);
             }
           } catch (e) { stopPair(); reset(); out.innerHTML = `<div class="pair-err">${esc(e.message)}</div>`; }
         }, 2000);
       } catch (e) { reset(); out.innerHTML = `<div class="pair-err">${esc(e.message)}</div>`; }
     }
 
+    async function finishLink(jobId, name, out, btn, reset) {
+      out.innerHTML = '<div class="pair-wait">Device linked ✓ — setting up your account…</div>';
+      if (btn) { btn.disabled = true; btn.textContent = 'Finishing…'; }
+      let lastErr = null;
+      for (let i = 0; i < 3; i++) {
+        try {
+          const res = await ctx.api('/api/web/accounts/link', { method: 'POST', body: { jobId, name } });
+          pair.job = null;
+          toast(res.start === 'started' ? 'Device linked. Starting…' : 'Linked, but: ' + res.start, res.start === 'started' ? 'ok' : 'err');
+          close(); go(res.account.id);
+          if (res.account.id === ctx.bot.id) refresh();
+          return;
+        } catch (e) {
+          lastErr = e;
+          if (i < 2 && /not confirmed|not ready|try again/i.test(String(e.message || ''))) {
+            await new Promise((r) => setTimeout(r, 1500));
+            continue;
+          }
+          break;
+        }
+      }
+      out.innerHTML = `<div class="pair-err">Device linked, but the account could not be created: ${esc(lastErr && lastErr.message || 'unknown error')}</div>
+        <div style="margin-top:8px"><button class="wa-btn" id="waLinkRetry">Try again</button></div>`;
+      const retry = out.querySelector('#waLinkRetry');
+      if (retry) retry.onclick = () => finishLink(jobId, name, out, btn, reset);
+      if (reset) reset();
+    }
+
     function show(job, out) {
       if (job.status === 'error') { out.innerHTML = `<div class="pair-err">${esc(job.message || 'Pairing failed')}</div>`; return; }
+      if (job.status === 'ready') { out.innerHTML = `<div class="pair-wait">${job.sessionId ? 'Device linked ✓ — setting up your account…' : 'Device linked ✓ — loading your session ID…'}</div>`; return; }
       if (job.status === 'code' && job.code) {
         out.innerHTML = `<div class="wa-acc-code"><div class="wa-acc-codebig">${esc(fmtCode(job.code))}</div>
           <ol><li>Open WhatsApp on <b>+${esc(job.phone)}</b></li><li>Settings, then <b>Linked devices</b>, then <b>Link a device</b></li><li>Choose <b>Link with phone number instead</b> and type this code</li></ol>

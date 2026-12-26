@@ -1507,7 +1507,7 @@ function openNewBot() {
     <div class="field">
       <label>Session ID</label>
       <textarea class="input" id="mSession" placeholder="Ladybug!H4sIA..."></textarea>
-      <div class="hint">Filled automatically after pairing, or paste one that starts with <code>Ladybug!</code>.</div>
+      <div class="hint" id="mSessionState">Filled automatically after pairing, or paste one that starts with <code>Ladybug!</code>.</div>
     </div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal()">Cancel</button>
@@ -1549,6 +1549,10 @@ function openNewBot() {
     btn.disabled = true;
     btn.innerHTML = '<span class="spin"></span>';
     out.innerHTML = '<div class="pair-wait">Starting WhatsApp pairing…</div>';
+    const ta = $('#mSession');
+    if (ta) { ta.style.borderColor = ''; ta.style.boxShadow = ''; }
+    const st = $('#mSessionState');
+    if (st) st.innerHTML = 'Pairing started — the session ID will appear here automatically when WhatsApp confirms the link.';
     try {
       const { job } = await api('/api/session/pair', { method: 'POST', body: { phone } });
       pairJob = job.id;
@@ -1579,11 +1583,33 @@ function openNewBot() {
   function renderPair(job) {
     const out = $('#mPairOut');
     if (!out) return;
-    if (job.status === 'ready') {
-      $('#mSession').value = job.sessionId;
+    if (job.status === 'ready' && job.sessionId) {
+      const ta = $('#mSession');
+      ta.value = job.sessionId;
+      ta.style.borderColor = '#46d18a';
+      ta.style.boxShadow = '0 0 0 2px rgba(70,209,138,.22)';
+      const st = $('#mSessionState');
+      if (st) {
+        st.innerHTML = `<span style="color:#46d18a;font-weight:600">✓ Session ID loaded</span> · ${job.sessionId.length.toLocaleString()} characters <button type="button" class="btn btn-sm" id="mCopySession" style="margin-left:6px">Copy session ID</button>`;
+        const cp = $('#mCopySession');
+        if (cp) cp.onclick = async () => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(job.sessionId);
+            else { ta.focus(); ta.select(); document.execCommand('copy'); }
+            cp.textContent = 'Copied ✓';
+            toast('Session ID copied');
+            setTimeout(() => { if (cp.isConnected) cp.textContent = 'Copy session ID'; }, 2000);
+          } catch (e) {
+            ta.focus(); ta.select();
+            toast('Press Ctrl+C to copy the selected session ID', 'err');
+          }
+        };
+      }
       const who = job.me && job.me.id ? String(job.me.id).split(':')[0].split('@')[0] : job.phone;
-      out.innerHTML = `<div class="pair-ok">Paired as <b>${esc(who)}</b>. The session is filled in below and saved to your linked devices.</div>`;
+      out.innerHTML = `<div class="pair-ok">Paired as <b>${esc(who)}</b>. The session ID is loaded below — copy it or create your bot now. It is also saved to your linked devices.</div>`;
       toast('Session generated!');
+    } else if (job.status === 'ready') {
+      out.innerHTML = '<div class="pair-wait">Device linked — loading the session ID…</div>';
     } else if (job.status === 'error') {
       out.innerHTML = `<div class="pair-err">${esc(job.message || 'Pairing failed.')}</div>`;
     } else if (job.code) {

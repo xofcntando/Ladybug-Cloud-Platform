@@ -2153,9 +2153,14 @@ app.delete('/api/bots/:id/logs', requireAuth, (req, res) => {
 const pairOwners = new Map(); // jobId -> userId (a pairing job is only readable by whoever started it)
 function pairingFor(user, job) {
   // Save the finished session as a linked device so it can be restored later.
+  // Never let a device-bookkeeping failure hide the finished sessionId from the user.
   if (job && job.status === 'ready' && job.sessionId) {
-    const dev = devices.record(user, { sessionId: job.sessionId, source: 'pairing' });
-    if (dev) job.device = devices.view(dev);
+    try {
+      const dev = devices.record(user, { sessionId: job.sessionId, source: 'pairing' });
+      if (dev) job.device = devices.view(dev);
+    } catch (e) {
+      console.error('[devices] pairing record failed:', e && e.message ? e.message : e);
+    }
   }
   return job;
 }
