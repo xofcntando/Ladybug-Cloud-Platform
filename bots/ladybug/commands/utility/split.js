@@ -1,6 +1,6 @@
 /** Bill splitter. Usage: .split 120 4 10 */
 module.exports = {
-  name: 'split', aliases: ['billsplit', 'splitbill'], category: 'utility',
+  name: 'split', aliases: ['billsplit'], category: 'utility',
   description: 'Split a bill between people with optional tip', usage: '.split <total> <people> [tip%]',
   async execute(sock, msg, args, extra) {
     const total = parseFloat(args[0]), people = parseInt(args[1], 10), tip = parseFloat(args[2] || '0');

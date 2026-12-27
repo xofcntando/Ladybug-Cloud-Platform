@@ -1,0 +1,2 @@
+const { makeGiftGif } = require('../../utils/giftgifs');
+module.exports = makeGiftGif({ name: 'ntgift', aliases: ['teamgift', 'giftgif', 'surprise'], icon: '🎁', description: 'A surprise GIF gift from the Ntandomods team', pool: ['happy','dance','highfive','hug','wave','thumbsup'], line: (me, them, self) => self ? 'Surprise, ' + me + '! The Ntandomods team sends you a gift.' : me + ' sends ' + them + ' a gift from the Ntandomods team!' });

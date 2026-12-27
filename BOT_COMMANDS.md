@@ -676,9 +676,9 @@ text, so the view degrades rather than failing.
 
 | Command | What it does |
 |---|---|
-| `.password [8-64] [nosymbols]` | Strong random password |
+| `.strongpass [8-64] [nosymbols]` | Strong random password |
 | `.base64 enc\|dec <text>` | Encode or decode Base64 |
-| `.uuid [1-10]` | Random UUIDs |
+| `.uuidgen [1-10]` | Random UUIDs |
 | `.dice 2d6` / `.flip` | Roll dice or flip a coin |
 | `.color #8b5cf6` | HEX, RGB and HSL conversion |
 | `.worldtime london` | Current time in any city or zone |
@@ -704,3 +704,13 @@ text, so the view degrades rather than failing.
 Speech to text needs one key in the bot's Settings > Environment variables: `LADYBUG_STT_KEY`
 (a free Groq key from console.groq.com/keys). `OPENAI_API_KEY` also works. Optional:
 `LADYBUG_STT_BASE` and `LADYBUG_STT_MODEL` for another OpenAI-compatible provider.
+
+## 🎁 Ntandomods Gift GIF pack
+
+Free GIF commands, a thank-you from the Ntandomods team to everyone who uses Ladybug. Use them
+with `@someone`, by replying to a message, or on their own; add a note after the command.
+`.giftpack` lists them all.
+
+`.ntgift` (surprise gift), `.thankyou`, `.congrats`, `.birthday`, `.goodmorning`, `.goodnight`,
+`.cheerup`, `.welcomegif`, `.goodluck`, `.partytime`, plus the new reactions `.bonk`, `.glomp`,
+`.lick`, `.awoo` and `.cringe`. Every GIF carries the line "A gift from the Ntandomods team".
