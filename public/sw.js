@@ -7,7 +7,7 @@
      abort the whole install (the old code used addAll(), which is all-or-nothing).
    - Every page module in public/js is listed below; keep this list in sync with index.html.
 */
-const VERSION = 'ladybug-v49-ember';
+const VERSION = 'ladybug-v50-ember-netfirst';
 
 const SHELL = [
   '/',
@@ -143,16 +143,16 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // App shell CSS/JS: stale-while-revalidate so the UI opens instantly and
-  // picks up the next deploy in the background.
+  // App shell CSS/JS: NETWORK FIRST (fresh deploys show up on the very next load, no double reload),
+  // with the cached copy as the offline / slow-network fallback (3.5 s).
   if (isAsset) {
     e.respondWith(
-      caches.match(req).then((hit) => {
-        const net = fetch(req)
-          .then((res) => { put(req, res); return res; })
-          .catch(() => null);
-        if (hit) return hit;
-        return net.then((res) => res || caches.match('/'));
+      new Promise((resolve) => {
+        let done = false;
+        const fallback = () => caches.match(req).then((hit) => hit || caches.match('/'));
+        const t = setTimeout(() => { if (!done) fallback().then((h) => { if (h && !done) { done = true; resolve(h); } }); }, 3500);
+        fetch(req).then((res) => { put(req, res); if (!done) { done = true; clearTimeout(t); resolve(res); } })
+          .catch(() => { if (!done) { done = true; clearTimeout(t); fallback().then(resolve); } });
       })
     );
     return;
