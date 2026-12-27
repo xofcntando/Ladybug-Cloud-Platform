@@ -1,0 +1,11 @@
+# Free keep-alive: pings the Render free instance every 10 minutes so it never sleeps (sleep = bots offline).
+name: keepalive
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --retry 3 --max-time 60 https://ladybug-cloud-n0y7.onrender.com/healthz || true
