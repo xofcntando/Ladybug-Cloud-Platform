@@ -1,0 +1,74 @@
+/* Motion + polish layer (loaded last). Everything respects prefers-reduced-motion. */
+:root { --mo-ease: cubic-bezier(.22,.8,.26,1); --mo-fast: .18s; --mo-med: .45s; }
+
+/* page transitions */
+#view > * { animation: mo-page var(--mo-med) var(--mo-ease) both; }
+@keyframes mo-page { from { opacity: 0; transform: translateY(14px) scale(.995); } to { opacity: 1; transform: none; } }
+
+/* scroll / load reveal (JS adds .mo-pre, then .mo-in; without JS nothing is hidden) */
+.mo-pre { opacity: 0; transform: translateY(18px) scale(.98); }
+.mo-in { opacity: 1; transform: none; transition: opacity .55s var(--mo-ease), transform .55s var(--mo-ease); transition-delay: calc(var(--mo-i, 0) * 55ms); }
+
+/* cards: lift + soft glow */
+.card, .panel, .bot-card, .plan, .plan-card, .step-card, .cmd-card, .bento-card, .usecase, .quote, .usage-card {
+  transition: transform var(--mo-fast) var(--mo-ease), box-shadow var(--mo-fast) var(--mo-ease), border-color var(--mo-fast) ease;
+}
+.bot-card:hover, .plan:hover, .plan-card:hover, .step-card:hover, .cmd-card:hover, .bento-card:hover, .usecase:hover {
+  transform: translateY(-4px); box-shadow: 0 18px 40px -18px rgba(139,92,246,.55); border-color: var(--line-strong, #4d3591);
+}
+
+/* buttons: press, shine sweep */
+.btn { position: relative; overflow: hidden; transition: transform var(--mo-fast) var(--mo-ease), box-shadow var(--mo-fast) ease, background-color var(--mo-fast) ease, filter var(--mo-fast) ease; }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(1px) scale(.97); }
+.btn-primary::before { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.28) 50%, transparent 70%); transform: translateX(-120%); transition: transform .7s var(--mo-ease); pointer-events: none; }
+.btn-primary:hover::before { transform: translateX(120%); }
+.mo-ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.35); transform: scale(0); animation: mo-ripple .6s ease-out forwards; pointer-events: none; }
+@keyframes mo-ripple { to { transform: scale(4); opacity: 0; } }
+
+/* running badge heartbeat */
+.badge-running { position: relative; }
+.badge-running::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; animation: mo-pulse 1.8s ease-out infinite; vertical-align: middle; }
+@keyframes mo-pulse { 0% { box-shadow: 0 0 0 0 currentColor; opacity: 1; } 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* tabs + nav */
+.tab, .adm-group, nav a { transition: background-color var(--mo-fast) ease, color var(--mo-fast) ease, transform var(--mo-fast) var(--mo-ease); }
+.tab:hover, .adm-group:hover { transform: translateY(-2px); }
+.tab.active, .adm-group.on { animation: mo-pop .35s var(--mo-ease); }
+@keyframes mo-pop { 0% { transform: scale(.92); } 60% { transform: scale(1.05); } 100% { transform: scale(1); } }
+
+/* inputs */
+input, select, textarea { transition: border-color var(--mo-fast) ease, box-shadow var(--mo-fast) ease, background-color var(--mo-fast) ease; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(139,92,246,.35); outline: none; }
+
+/* toasts, modals, dropdowns */
+.toast, #toast, .toasts > * { animation: mo-toast .4s var(--mo-ease) both; }
+@keyframes mo-toast { from { opacity: 0; transform: translateY(20px) scale(.94); } to { opacity: 1; transform: none; } }
+.modal, .modal-card, .dialog, [role=dialog] { animation: mo-modal .32s var(--mo-ease) both; }
+.modal-bg, .overlay, .backdrop { animation: mo-fade .25s ease both; }
+@keyframes mo-modal { from { opacity: 0; transform: translateY(24px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* loading skeleton / spinner helpers */
+.skeleton, .loading-block { background: linear-gradient(90deg, rgba(255,255,255,.04) 25%, rgba(255,255,255,.12) 50%, rgba(255,255,255,.04) 75%); background-size: 200% 100%; animation: mo-shimmer 1.4s linear infinite; border-radius: 10px; }
+@keyframes mo-shimmer { to { background-position: -200% 0; } }
+
+/* ambient animated background glow behind the app */
+body::before { content: ''; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background: radial-gradient(40% 35% at 20% 15%, rgba(139,92,246,.22), transparent 70%), radial-gradient(35% 30% at 85% 25%, rgba(236,72,153,.14), transparent 70%), radial-gradient(40% 35% at 60% 90%, rgba(56,189,248,.12), transparent 70%);
+  animation: mo-drift 22s ease-in-out infinite alternate; }
+@keyframes mo-drift { from { transform: translate3d(-2%, -1%, 0) scale(1); } to { transform: translate3d(3%, 2%, 0) scale(1.08); } }
+
+/* headline gradient shimmer */
+.app-head h1, .hero h1 { background: linear-gradient(100deg, #fff 20%, #c4b5fd 45%, #fff 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: mo-text 7s linear infinite; }
+@keyframes mo-text { to { background-position: -220% 0; } }
+
+/* smooth scrolling + nicer scrollbars + selection */
+html { scroll-behavior: smooth; }
+::selection { background: rgba(139,92,246,.5); color: #fff; }
+::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: #3b2a74; border-radius: 8px; } ::-webkit-scrollbar-thumb:hover { background: #5b41ad; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .mo-pre { opacity: 1; transform: none; }
+}
