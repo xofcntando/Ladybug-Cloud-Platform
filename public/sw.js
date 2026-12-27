@@ -7,7 +7,7 @@
      abort the whole install (the old code used addAll(), which is all-or-nothing).
    - Every page module in public/js is listed below; keep this list in sync with index.html.
 */
-const VERSION = 'ladybug-v48-motion-bold';
+const VERSION = 'ladybug-v49-ember';
 
 const SHELL = [
   '/',
@@ -36,7 +36,6 @@ const SHELL = [
   '/js/terms.js',
   '/js/social-gate.js',
   '/js/app.js',
-  '/js/motion.js',
   '/js/parental.js',
   '/js/bizguard.js',
   '/js/pwa.js',
