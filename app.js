@@ -67,7 +67,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'Ntando';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'mods';
+const ADMIN_PASSWORD_FROM_ENV = !!process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD !== 'mods';
+// No default password: without ADMIN_PASSWORD a fresh admin gets a random one, printed once in the boot log.
+const ADMIN_PASSWORD = ADMIN_PASSWORD_FROM_ENV ? process.env.ADMIN_PASSWORD : require('crypto').randomBytes(9).toString('base64url');
 const FREE_BOT_LIMIT = parseInt(process.env.FREE_BOT_LIMIT || '1', 10);
 const PRO_BOT_LIMIT = parseInt(process.env.PRO_BOT_LIMIT || '10', 10);
 
@@ -311,6 +313,7 @@ function botView(bot, viewer) {
     };
     db.addUser(admin);
     console.log(`[boot] Admin account created: ${ADMIN_USERNAME}`);
+    if (!ADMIN_PASSWORD_FROM_ENV) console.log(`[boot] Generated one-time admin password (set ADMIN_PASSWORD to choose your own): ${ADMIN_PASSWORD}`);
   } else if (!admin.isAdmin) {
     db.updateUser(admin.id, { isAdmin: true, plan: 'pro', botLimit: 999 });
   }
@@ -3628,8 +3631,8 @@ require('./lib/persist').startLoop(() => db.listBots().map((b) => b.id));
 setInterval(() => { try { bots.sampleResources(); } catch (e) { console.error('[metrics]', e.message); } }, 15 * 1000).unref();
 
 // Loud warning when the built-in default admin credentials are still in use
-if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD === 'mods') {
-  console.warn('\n[security] ADMIN_PASSWORD is not set (default "mods" in use). Set ADMIN_PASSWORD and ADMIN_USERNAME in your environment before going public.\n');
+if (!ADMIN_PASSWORD_FROM_ENV) {
+  console.warn('[security] ADMIN_PASSWORD is not set. A random admin password was generated for new installs; existing admin accounts keep their current password. Set ADMIN_PASSWORD and ADMIN_USERNAME in your environment.');
 }
 
 async function shutdown() {
