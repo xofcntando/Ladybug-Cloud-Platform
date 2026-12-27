@@ -684,3 +684,23 @@ text, so the view degrades rather than failing.
 | `.worldtime london` | Current time in any city or zone |
 | `.split 120 4 10` | Split a bill with a tip |
 | `.countdown 2027-01-01` | Time left until a date |
+
+## 🤖 New AI commands
+
+| Command | What it does |
+|---|---|
+| `.transcribe` (reply to a voice note, audio or video) | Speech to text |
+| `.vnsum` (reply to a voice note) | Transcript plus a short summary |
+| `.rewrite [professional\|friendly\|short\|funny\|formal] <text>` | Rewrite in a tone (also works on a replied message) |
+| `.proofread <text>` | Fix spelling and grammar |
+| `.explain <topic>` | Explain in simple words |
+| `.suggest` (reply to a message) | 3 reply options: friendly, professional, playful |
+| `.code <request or code>` | Write, fix or explain code |
+| `.ideas <topic>` | 7 brainstormed ideas |
+| `.caption <post topic>` | 3 social captions with hashtags |
+| `.draftmail <brief>` | Draft an email |
+| `.bizname <business>` | Brand names and slogans |
+
+Speech to text needs one key in the bot's Settings > Environment variables: `LADYBUG_STT_KEY`
+(a free Groq key from console.groq.com/keys). `OPENAI_API_KEY` also works. Optional:
+`LADYBUG_STT_BASE` and `LADYBUG_STT_MODEL` for another OpenAI-compatible provider.

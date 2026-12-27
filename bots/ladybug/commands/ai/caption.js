@@ -1,0 +1,2 @@
+const { makeTextTool } = require('../../utils/aitools');
+module.exports = makeTextTool({ name: 'caption', aliases: ['igcaption', 'hashtags'], icon: '📸', title: 'Captions', description: 'Social media captions with hashtags', usage: '.caption <what the post is about>', prefix: 'Post about', system: 'Write 3 social media captions (short, medium, bold) for the post, each with 4-6 relevant hashtags and fitting emojis. Same language as the input. No preamble.' });

@@ -1,0 +1,2 @@
+const { makeTextTool } = require('../../utils/aitools');
+module.exports = makeTextTool({ name: 'bizname', aliases: ['brandname', 'slogan'], icon: '🏷️', title: 'Name & slogan ideas', description: 'Business names and slogans', usage: '.bizname <what the business does>', prefix: 'Business', system: 'Suggest 6 memorable brand names and 3 slogans for this business. Short, easy to spell, no preamble.' });

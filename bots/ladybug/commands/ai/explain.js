@@ -1,0 +1,2 @@
+const { makeTextTool } = require('../../utils/aitools');
+module.exports = makeTextTool({ name: 'explain', aliases: ['eli5', 'simplify'], icon: '💡', title: 'Explained', description: 'Explain anything in simple words', usage: '.explain <topic or text>', system: 'Explain the topic simply, as to a curious 12 year old, in the same language. Max 6 short sentences. Use one everyday example. No preamble.' });

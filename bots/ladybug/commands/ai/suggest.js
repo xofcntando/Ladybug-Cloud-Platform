@@ -1,0 +1,2 @@
+const { makeTextTool } = require('../../utils/aitools');
+module.exports = makeTextTool({ name: 'suggest', aliases: ['replyai', 'smartreply', 'replies'], icon: '💬', title: 'Reply ideas', description: 'Suggest 3 replies to a message (reply to it)', usage: '.suggest  (reply to a message)', prefix: 'Message received', system: 'Write 3 different reply options to the message: 1) short and friendly, 2) professional, 3) playful. Same language as the message. Number them 1-3. No preamble.' });

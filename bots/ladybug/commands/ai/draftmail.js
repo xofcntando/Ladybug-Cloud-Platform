@@ -1,0 +1,2 @@
+const { makeTextTool } = require('../../utils/aitools');
+module.exports = makeTextTool({ name: 'draftmail', aliases: ['email', 'writemail', 'mail'], icon: '📧', title: 'Email draft', description: 'Draft an email from a short brief', usage: '.draftmail <who it is to and what you want to say>', minInput: 6, prefix: 'Brief', system: 'Write a clear, polite, professional email from the brief: a subject line, greeting, short body, sign-off. Same language as the brief. Leave [Your name] as a placeholder.' });

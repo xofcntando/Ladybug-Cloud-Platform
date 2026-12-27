@@ -1,0 +1,2 @@
+const { makeTextTool } = require('../../utils/aitools');
+module.exports = makeTextTool({ name: 'code', aliases: ['codehelp', 'dev', 'debug'], icon: '👨‍💻', title: 'Code help', description: 'Write, fix or explain code', usage: '.code <what you need, or paste code>', minInput: 4, prefix: 'Request', system: 'You are a senior developer. Answer concisely. Put code in a single fenced block, then at most 4 lines of explanation. If code is pasted, find the bug and show the fix.' });
