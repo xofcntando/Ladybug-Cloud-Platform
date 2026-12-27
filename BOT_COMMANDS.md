@@ -671,3 +671,16 @@ two messages — the banner alone, then the text — so a long section is never 
 mid-sentence. The beta card at 646 characters rides the caption; a full section card at
 1,400–1,600 characters does not. If the banner file is missing the card is still sent as
 text, so the view degrades rather than failing.
+
+## 🧰 New utility commands (offline, no API keys)
+
+| Command | What it does |
+|---|---|
+| `.password [8-64] [nosymbols]` | Strong random password |
+| `.base64 enc\|dec <text>` | Encode or decode Base64 |
+| `.uuid [1-10]` | Random UUIDs |
+| `.dice 2d6` / `.flip` | Roll dice or flip a coin |
+| `.color #8b5cf6` | HEX, RGB and HSL conversion |
+| `.worldtime london` | Current time in any city or zone |
+| `.split 120 4 10` | Split a bill with a tip |
+| `.countdown 2027-01-01` | Time left until a date |
