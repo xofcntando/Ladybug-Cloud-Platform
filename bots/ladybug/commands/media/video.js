@@ -12,6 +12,7 @@ const APIs = require('../../utils/api');
 const config = require('../../config');
 const { ytdlpVideo } = require('../../utils/ytdlp');
 const guard = require('../../utils/dlGuard');
+const progress = require('../../utils/dlProgress');
 const theme = require('../../utils/ladybugTheme');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -145,6 +146,7 @@ module.exports = {
   },
 
   async run(sock, msg, args) {
+    let dl = progress.noop(); // live download notifications (status message, reaction, presence)
     try {
       const chatId = msg.key.remoteJid;
       const a = [...args];
@@ -163,14 +165,8 @@ module.exports = {
         );
       }
 
-      const waitCard = [
-        theme.header('Video Download'),
-        theme.line('\u{1F50E} *Searching:* ' + text.slice(0, 80)),
-        theme.divider(),
-        theme.line('\u23F3 Fetching your video, please wait\u2026'),
-        theme.footer(),
-      ].join('\n');
-      await sock.sendMessage(chatId, { text: waitCard }, { quoted: msg });
+      // one status message that is edited as the download moves along
+      dl = progress.start(sock, msg, { kind: 'video', query: text });
 
       let result;
       try {
@@ -192,6 +188,8 @@ module.exports = {
       }
 
       const vTitle = (result.title || 'Video').trim();
+      dl.found({ title: vTitle, duration: result.duration ? String(result.duration) : '' });
+      dl.downloading({ server: 1 });
       const vCaption = [
         theme.header('Video Ready'),
         theme.line('\u{1F3AC} *' + vTitle + '*'),
@@ -203,6 +201,7 @@ module.exports = {
         theme.footer(),
       ].filter(Boolean).join('\n');
 
+      dl.sending();
       if (wantDoc) {
         const buf = (await axios.get(result.dl_url, { responseType: 'arraybuffer', timeout: 180000, headers: { 'User-Agent': UA } })).data;
         await sock.sendMessage(
@@ -222,8 +221,12 @@ module.exports = {
           { quoted: msg }
         );
       }
+      await dl.done({ title: vTitle });
     } catch (err) {
       console.error('Video command error:', err);
+      if (dl.enabled) {
+        return await dl.fail(err.busy ? 'The download server is busy right now. Please try again in a minute.' : `Could not download the video: ${err.message || 'Error'}`);
+      }
       await sock.sendMessage(
         msg.key.remoteJid,
         { text: err.busy ? guard.BUSY_MESSAGE : `❌ Failed to download video: ${err.message || 'Error'}` },

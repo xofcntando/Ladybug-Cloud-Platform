@@ -14,6 +14,7 @@ const { ytdlpAudio } = require('../../utils/ytdlp');
 const config = require('../../config');
 const guard = require('../../utils/dlGuard');
 const theme = require('../../utils/ladybugTheme');
+const progress = require('../../utils/dlProgress');
 
 // Buttons removed: all prompts are plain text.
 
@@ -432,6 +433,7 @@ module.exports = {
   },
 
   async run(sock, msg, args, extra = {}) {
+    let dl = progress.noop(); // live download notifications (status message, reaction, presence)
     try {
       const chatId = msg.key.remoteJid;
       const pickKey = `${chatId}:${extra.sender || msg.key.participant || chatId}`;
@@ -457,6 +459,8 @@ module.exports = {
         }
         pendingPicks.delete(pickKey);
         video = pending.video;
+        dl = progress.start(sock, msg, { kind: 'audio', query: video.title });
+        dl.found({ title: video.title, duration: video.timestamp });
       } else {
         if (MODES[String(rest[0] || '').toLowerCase()] && rest.length > 1) {
           mode = MODES[String(rest.shift()).toLowerCase()];
@@ -471,11 +475,14 @@ module.exports = {
           );
         }
 
-        // Step 1: Resolve song information
+        // Step 1: Resolve song information (the user sees a live status message from here on)
+        dl = progress.start(sock, msg, { kind: 'audio', query: text });
         video = await resolveVideoInfo(text);
         if (!video?.url) {
+          if (dl.enabled) { await dl.fail('No results found on YouTube'); return; }
           return await sock.sendMessage(chatId, { text: '❌ No results found on YouTube.' }, { quoted: msg });
         }
+        dl.found({ title: video.title, duration: video.timestamp });
 
         const caption = [
           theme.header('Song Found'),
@@ -483,7 +490,6 @@ module.exports = {
           theme.divider(),
           theme.row(theme.ICON.clock, 'Duration', video.timestamp || '-'),
           theme.row(theme.ICON.tag, 'Mode', mode === 'document' ? 'MP3 file' : mode === 'voice' ? 'Voice note' : 'Audio'),
-          theme.line('\u23F3 Downloading\u2026'),
           theme.footer(),
         ].join('\n');
         const hasThumb = video.thumbnail && /^https?:\/\//i.test(video.thumbnail);
@@ -523,8 +529,10 @@ module.exports = {
       ];
 
       let serverBusy = false;
-      for (const apiMethod of apiMethods) {
+      for (let apiIndex = 0; apiIndex < apiMethods.length; apiIndex += 1) {
+        const apiMethod = apiMethods[apiIndex];
         if (serverBusy && apiMethod.name.includes('(Ladybug)')) continue; // same busy server
+        dl.downloading({ server: apiIndex + 1, of: apiMethods.length });
         try {
           audioData = await apiMethod.method();
           const audioUrl = pickUrl(audioData);
@@ -596,6 +604,7 @@ module.exports = {
       let finalExtension = 'mp3';
 
       if (formatInfo.ext !== 'mp3') {
+        dl.converting();
         try {
           finalBuffer = await toAudio(audioBuffer, formatInfo.ext);
           if (!finalBuffer || finalBuffer.length === 0) {
@@ -610,6 +619,8 @@ module.exports = {
       }
 
       const safeTitle = (audioData?.title || video?.title || 'song').replace(/[^\w\s-]/g, '').trim() || 'song';
+
+      dl.sending({ bytes: finalBuffer.length });
 
       // Send in the format the user picked
       if (mode === 'document') {
@@ -647,6 +658,8 @@ module.exports = {
         await sendAudioSafe(sock, chatId, msg, finalBuffer, finalMimetype, `${safeTitle}.${finalExtension}`);
       }
 
+      await dl.done({ title: safeTitle, bytes: finalBuffer.length });
+
       if (!extra.simple) sendSuggestions(sock, chatId, msg, video); // fire and forget
 
       // Clean temp folder asynchronously
@@ -668,6 +681,10 @@ module.exports = {
       } catch (cleanupErr) {}
     } catch (err) {
       console.error('Song command error:', err);
+      if (dl.enabled) {
+        // the live status message turns into the error (one message, not two)
+        return await dl.fail(err.busy ? 'The download server is busy right now. Please try again in a minute.' : `Could not download the song: ${err.message || 'Unknown error'}`);
+      }
       await sock.sendMessage(
         msg.key.remoteJid,
         { text: err.busy ? guard.BUSY_MESSAGE : `❌ Failed to download song: ${err.message || 'Unknown error'}` },
