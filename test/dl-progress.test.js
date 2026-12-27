@@ -37,6 +37,13 @@ const msg = { key: { remoteJid: 'a@s.whatsapp.net', id: 'USERMSG' } };
   assert.strictEqual(sock.log.find((l) => l.content && l.content.react).content.react.key, msg.key);
   assert.ok(sock.log.some((l) => l.presence === 'recording') && sock.log.some((l) => l.presence === 'paused'), 'recording presence, then paused');
 
+  // speaks as Ladybug Micro: its title line opens the status, and can be switched off
+  assert.ok(/LADYBUG|\u{1D400}|\u{1D5D4}/u.test(texts[0].content.text.split('\n')[0]) || texts[0].content.text.split('\n')[0].includes('\u2726'), 'first line is the Micro header');
+  process.env.LADYBUG_DL_MICRO_HEADER = '0';
+  const sH = mockSock(); const dH = progress.start(sH, msg, { kind: 'audio', query: 'q' }); await dH.done({});
+  assert.ok(sH.log.find((l) => l.content && l.content.text).content.text.startsWith('*Searching'), 'header can be turned off');
+  delete process.env.LADYBUG_DL_MICRO_HEADER;
+
   // failure: the status message becomes the error, cross reaction
   const s2 = mockSock();
   const d2 = progress.start(s2, msg, { kind: 'video', query: 'x' });

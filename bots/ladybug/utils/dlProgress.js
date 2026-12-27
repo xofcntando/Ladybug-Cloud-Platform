@@ -17,6 +17,23 @@
  */
 const theme = require('./ladybugTheme');
 
+// The notification speaks as Ladybug Micro: its title line (the bot's Micro watermark theme and
+// title, with the verified tick) opens every status message, exactly like the Micro menu does.
+// The Micro layer sees its own mark already in the text and does not add a second one.
+// If Micro is not installed the status simply has no header.
+function microHeader() {
+  if (process.env.LADYBUG_DL_MICRO_HEADER === '0') return '';
+  try {
+    const pm = require('./premiummark');
+    const cfg = require('./humanize').load();
+    const c = { ...pm.cfgOf(cfg), pmTime: false, pmDate: false, pmVerify: true };
+    const r = pm.render({ ...c, pmEnabled: true }, new Date());
+    return String((r && r.display) || '').trim();
+  } catch (_) {
+    return '';
+  }
+}
+
 const MIN_GAP_MS = 1500;
 const MAX_EDITS = 7;
 const HEARTBEAT_MS = [12000, 35000, 80000]; // "still working" nudges, only if nothing else was shown
@@ -74,7 +91,8 @@ function start(sock, msg, opts = {}) {
 
   const render = (headline, extra) => {
     const name = state.title ? `${k.icon} *${clip(state.title, 60)}*${state.duration ? ` \u00b7 ${state.duration}` : ''}` : `\u{1F50E} _${clip(opts.query, 60) || k.noun}_`;
-    return [`*${headline}*`, name, theme.bar(state.pct, 100, 10), extra].filter(Boolean).join('\n');
+    const head = microHeader();
+    return [head, head ? '' : null, `*${headline}*`, name, theme.bar(state.pct, 100, 10), extra].filter((x) => x !== null && x !== undefined && x !== false && !(x === '' && !head)).join('\n');
   };
 
   // All notifications run through one queue: they never block the download and never overlap.
@@ -174,7 +192,8 @@ function start(sock, msg, opts = {}) {
 
     async fail(reason) {
       state.pct = Math.min(state.pct, PCT.downloading);
-      const text = [`*Download failed*`, `\u274C ${clip(reason, 140) || 'Something went wrong'}`, '_Try again in a minute, or send a different name or link._'].join('\n');
+      const head = microHeader();
+      const text = [head, head ? '' : null, `*Download failed*`, `\u274C ${clip(reason, 140) || 'Something went wrong'}`, '_Try again in a minute, or send a different name or link._'].filter((x) => x !== null).join('\n');
       await queue; // let any pending edit land first, then close the status message with the error
       state.closed = true;
       if (state.key) await safely(() => sock.sendMessage(chatId, { text, edit: state.key }));
