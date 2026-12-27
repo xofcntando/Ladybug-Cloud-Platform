@@ -714,3 +714,10 @@ with `@someone`, by replying to a message, or on their own; add a note after the
 `.ntgift` (surprise gift), `.thankyou`, `.congrats`, `.birthday`, `.goodmorning`, `.goodnight`,
 `.cheerup`, `.welcomegif`, `.goodluck`, `.partytime`, plus the new reactions `.bonk`, `.glomp`,
 `.lick`, `.awoo` and `.cringe`. Every GIF carries the line "A gift from the Ntandomods team".
+
+
+---
+
+# 🎁 Invite gifts and unlocks
+
+`.invitebot` `.usecode` `.invitestats` `.invitegifts` `.invitetop` `.claimgift` `.unlocks` `.badges` `.ladybugcard` `.checkin` `.luckyspin` `.dailygift` `.settitle` `.mysterybox` `.legendcrate` `.botcontact`; owner: `.setinvite` `.invitebonus` `.contacts`. Details in [INVITES_AND_UNLOCKS.md](INVITES_AND_UNLOCKS.md).

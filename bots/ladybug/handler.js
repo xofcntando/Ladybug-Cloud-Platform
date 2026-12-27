@@ -25,6 +25,8 @@ const { msgHasLink } = require('./utils/linkDetect');
 const APIs = require('./utils/api');
 const { resolveJoinLeaveTarget, toMention } = require('./utils/funHelpers');
 const { rememberFromMessage, rememberContact } = require('./utils/nameCache');
+const contactBook = require('./utils/contactBook');
+const inviteFlow = require('./utils/inviteFlow');
 const groupStatusTracker = require('./utils/groupStatusTracker');
 const {
   unwrapMessage,
@@ -599,6 +601,17 @@ const handleMessage = async (sock, msg) => {
       });
     }
     if (sender && !sender.includes('@')) sender = `${sender}@s.whatsapp.net`;
+
+    // Contact book + invite gifts: BEFORE anything answers this chat, make sure the bot has saved its own
+    // number and the sender's number (and credit an invite code if the first message carries one).
+    try {
+      const saved = contactBook.ensureSaved(sock, { sender, from, isGroup, pushName: msg.pushName, fromMe: !!msg.key.fromMe });
+      if (!saved.saved && !msg.key.fromMe) console.warn('[contacts] numbers not fully saved for', sender);
+      if (!isGroup && !msg.key.fromMe && saved.user) await inviteFlow.onActivity(sock, { sender, msgs: saved.user.msgs });
+      if (!isGroup && !msg.key.fromMe) await inviteFlow.onDm(sock, { sender, body: extractBody(content) || '', name: msg.pushName });
+    } catch (e) {
+      console.warn('[contacts] save step failed:', e.message);
+    }
 
     // PM Blocker — warn + auto-block non-owner/sudo DMs
     if (!isGroup && !msg.key.fromMe) {
@@ -1223,7 +1236,10 @@ const handleGroupUpdate = async (sock, update) => {
     }
     if (!isSocketOpen(sock)) return;
     if (sock.groupAlertsReadyAt && Date.now() < sock.groupAlertsReadyAt) return;
-    
+
+    // Invite gifts: whoever added new people to this group earns a gift (runs even when welcome/goodbye are off).
+    if (action === 'add') { contactBook.saveSelf(sock); inviteFlow.onGroupAdd(sock, update).catch(() => {}); }
+
     const groupSettings = database.getGroupSettings(id);
     
     if (!groupSettings.welcome && !groupSettings.goodbye) return;

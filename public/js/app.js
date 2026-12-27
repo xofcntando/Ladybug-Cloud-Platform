@@ -4818,7 +4818,7 @@ const THEME_VAR_LABELS = {
   bg: 'Page background', surface: 'Cards', 'surface-2': 'Cards (raised)', 'surface-3': 'Cards (top)', line: 'Borders', text: 'Text',
   muted: 'Muted text', brand: 'Buttons & accent', 'brand-hover': 'Accent hover', ok: 'Success', warn: 'Warning',
 };
-const THEME_FX_LABELS = { snow: '❄ Snowfall', lights: '💡 String lights', hat: '🎅 Santa hat on logo', sparkle: '✨ Sparkles', confetti: '🎊 Confetti', hearts: '💖 Floating hearts', bats: '🦇 Bats & pumpkins' };
+const THEME_FX_LABELS = { snow: '❄ Snowfall', lights: '💡 String lights', hat: '🎅 Santa hat on logo', sparkle: '✨ Sparkles', confetti: '🎊 Confetti', hearts: '💖 Floating hearts', bats: '🦇 Bats & pumpkins', petals: '🌸 Falling petals', lanterns: '🏮 Rising lanterns', bubbles: '🫧 Rising bubbles', fireworks: '🎆 Fireworks' };
 
 async function adminThemes(el) {
   el.innerHTML = '<div class="empty">Loading...</div>';
@@ -4837,6 +4837,8 @@ async function adminThemes(el) {
   <div class="card" style="margin-bottom:18px">
     <h3>Site theme <span class="badge badge-running" style="margin-left:8px">Live: ${esc(live.emoji)} ${esc(live.name)}</span></h3>
     <p style="margin:6px 0 14px">Pick a season and the whole site changes for every visitor within seconds. Tweak anything below, then press <b>Save theme</b>.</p>
+    ${(d.warnings || []).length ? `<div class="notice" style="margin:0 0 14px;padding:10px 14px;border:1px solid var(--warn);border-radius:10px;color:var(--warn);font-size:13px"><b>Readability warning:</b> ${d.warnings.map((w) => esc(w.message)).join(' ')}</div>` : ''}
+    <label style="display:flex;gap:8px;align-items:center;margin:0 0 14px"><input type="checkbox" id="thAuto" ${cfg.auto && cfg.auto.enabled ? 'checked' : ''}/> <b>Auto season</b> - let the calendar switch themes (New Year, Christmas, Valentine's, Easter, Halloween, Black Friday)${d.autoNow ? ` <span class="muted">- right now: ${esc(d.autoNow)}</span>` : ''}</label>
     <div id="thPresets" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
       ${d.presets.map((p) => `<button type="button" class="btn ${p.id === cfg.preset ? 'btn-primary' : ''}" data-p="${p.id}" style="padding:14px 10px;text-align:center"><span style="font-size:26px;display:block">${esc(p.emoji)}</span>${esc(p.name)}</button>`).join('')}
     </div>
@@ -4890,6 +4892,7 @@ async function adminThemes(el) {
       preset, vars: v, effects: e,
       banner: { enabled: $('#thBnOn').checked, text: $('#thBnText').value, link: $('#thBnLink').value.trim(), cta: $('#thBnCta').value },
       customCss: $('#thCss').value,
+      auto: { enabled: $('#thAuto').checked },
       schedule: { enabled: $('#thScOn').checked, from: $('#thScFrom').value, to: $('#thScTo').value, preset: $('#thScAfter').value },
     };
   };

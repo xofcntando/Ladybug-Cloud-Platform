@@ -6,6 +6,16 @@ Built by **Ntandomods** · Deployable on **Render** in one click.
 
 ---
 
+## 🎁 Invite gifts, saved numbers and unlocks
+
+The bot now saves its own number and every sender's number before it answers, rewards people who invite friends (code, link or adding them to a group), and unlocks perks (check-in streaks, lucky spin, mystery box, legend crate, titles, badges) as people chat and invite. See **[INVITES_AND_UNLOCKS.md](INVITES_AND_UNLOCKS.md)**.
+
+## 🎨 Site themes upgrade
+
+Eight new presets (Ladybug Red, Deep Ocean, Neon Night, Sakura, Easter, Lunar New Year, Diwali, Summer), four new effects (petals, lanterns, bubbles, fireworks), an opt-in **Auto season** calendar, WCAG readability warnings in the admin theme editor, correct Easter / Black Friday countdowns, and seasonal themes that now respect the dark/light switch (light mode keeps its page colours and takes only the accent). The 5-minute refresh no longer rebuilds snow and banners when nothing changed.
+
+---
+
 ## 🚀 Roadmap 2027 — admin-gated features
 
 Two features ship in this codebase but stay **locked for everyone** until an admin

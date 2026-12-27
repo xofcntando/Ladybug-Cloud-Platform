@@ -398,6 +398,7 @@ async function startBotInner() {
       reconnectAttempts = 0;
       console.log('\n✅ Bot connected successfully!');
       console.log(`📱 Bot Number: ${sock.user.id.split(':')[0]}`);
+      try { require('./utils/contactBook').saveSelf(sock); } catch (e) { console.warn('[contacts] could not save bot number:', e.message); }
       console.log(`🤖 Bot Name: ${config.botName}`);
       console.log(`⚡ Prefix: ${config.prefix}`);
       const ownerNames = Array.isArray(config.ownerName) ? config.ownerName.join(',') : config.ownerName;
