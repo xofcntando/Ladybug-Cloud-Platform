@@ -80,7 +80,7 @@ body[data-page="/web"] .card:hover,.wa-app .card:hover,.wa-app .btn:hover{transf
 @media (max-width:640px){.card:hover,.bot-card:hover,.stat:hover{transform:none}.hero img,.hero svg,.hero .phone{animation:none}}
 
 /* ===== Beta v2: layout + atmosphere fixes (found by looking at the live site) ===== */
-.hero h1,.hero-copy h1{text-wrap:balance;letter-spacing:-.025em;line-height:1.05;font-size:clamp(2.4rem,5.2vw,4.1rem)}
+.hero h1,.hero-copy h1{text-wrap:balance;letter-spacing:-.025em;line-height:1.05;font-size:clamp(2.2rem,4.3vw,3.3rem)}
 .hero-copy p,.hero p{text-wrap:pretty}
 /* aurora background that slowly drifts behind everything */
 body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
