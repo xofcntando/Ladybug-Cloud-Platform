@@ -274,6 +274,18 @@ function updateUser(groupId, userId, mutator) {
   return { user, ...extra };
 }
 
+/**
+ * Run `fn(...users)` against several users of one chat inside ONE load/save, so a transfer between two people
+ * (rob, lottery payout) can never half-apply. Returns whatever fn returns.
+ */
+function withUsers(groupId, ids, fn) {
+  const db = loadDB();
+  const users = ids.map((id) => ensureUser(db, groupId, id));
+  const out = fn(...users);
+  saveDB(db);
+  return out;
+}
+
 function getBalance(groupId, userId) {
   return getUserData(groupId, userId).wallet;
 }
@@ -638,6 +650,7 @@ function inventorySummary(inventory) {
 
 module.exports = {
   SHOP,
+  withUsers,
   getUserData,
   linkJids,
   updateUser,

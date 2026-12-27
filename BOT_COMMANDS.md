@@ -721,3 +721,7 @@ with `@someone`, by replying to a message, or on their own; add a note after the
 # 🎁 Invite gifts and unlocks
 
 `.invitebot` `.usecode` `.invitestats` `.invitegifts` `.invitetop` `.claimgift` `.unlocks` `.badges` `.ladybugcard` `.checkin` `.luckyspin` `.dailygift` `.settitle` `.mysterybox` `.legendcrate` `.botcontact`; owner: `.setinvite` `.invitebonus` `.contacts`. Details in [INVITES_AND_UNLOCKS.md](INVITES_AND_UNLOCKS.md).
+
+# 💰 Economy+ commands
+
+`.sell <item|all> [qty]` (60% back) · `.inventory` (items, diamonds, net worth) · `.exchange buy|sell <💎>` (buy 10,000 / sell 8,000 coins) · `.interest` (1% of bank daily, max 5,000, bank 1,000+) · `.slots <bet>` (10 to 100,000, about 93% return) · `.mug @user` (45% to take 10-30% of their wallet, max 50,000, fine if caught, 2h cooldown, bank is safe) · `.lottery [buy n]` (100 coins a ticket, 24h round, 10% of the pot burned, refund if fewer than 2 players).
