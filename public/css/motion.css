@@ -84,8 +84,8 @@ html { scroll-behavior: smooth; }
 
 /* chat bubbles pop in sequence, typing dots bounce */
 .hero-visual .wa-chat > * { opacity: 0; animation: mo-bubble .5s var(--mo-ease) forwards; }
-.hero-visual .hero-visual .wa-chat > :nth-child(1) { animation-delay: .6s; } .hero-visual .wa-chat > :nth-child(2) { animation-delay: 1.2s; } .hero-visual .wa-chat > :nth-child(3) { animation-delay: 2.1s; }
-.hero-visual .hero-visual .wa-chat > :nth-child(4) { animation-delay: 3s; } .hero-visual .wa-chat > :nth-child(5) { animation-delay: 3.6s; } .hero-visual .wa-chat > :nth-child(6) { animation-delay: 4.2s; }
+.hero-visual .wa-chat > :nth-child(1) { animation-delay: .6s; } .hero-visual .wa-chat > :nth-child(2) { animation-delay: 1.2s; } .hero-visual .wa-chat > :nth-child(3) { animation-delay: 2.1s; }
+.hero-visual .wa-chat > :nth-child(4) { animation-delay: 3s; } .hero-visual .wa-chat > :nth-child(5) { animation-delay: 3.6s; } .hero-visual .wa-chat > :nth-child(6) { animation-delay: 4.2s; }
 @keyframes mo-bubble { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
 
 /* background: orbs wander, grid lines slide */
