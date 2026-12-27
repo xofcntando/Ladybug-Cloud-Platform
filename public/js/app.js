@@ -3587,6 +3587,7 @@ const ADMIN_GROUPS = [
   { id: 'feedback', icon: '💡', label: 'Feedback', tabs: [['features', 'Feature requests'], ['ratings', 'App ratings']] },
   { id: 'appearance', icon: '🎨', label: 'Appearance', tabs: [['themes', 'Site themes']] },
   { id: 'roadmap', icon: '🚀', label: 'Roadmap', tabs: [['releases', '2027 releases']] },
+  { id: 'media', icon: '🖼', label: 'Media', tabs: [['media', 'Media review']] },
   { id: 'security', icon: '🛡', label: 'Security', tabs: [['audit', 'Audit log']] },
 ];
 
@@ -3665,6 +3666,99 @@ function adminTabs() {
   if (state.adminTab === 'audit') adminAudit(body);
   if (state.adminTab === 'themes') adminThemes(body);
   if (state.adminTab === 'releases') adminReleases(body);
+  if (state.adminTab === 'media') adminMedia(body);
+}
+
+
+/* ---------------------------------------------------------------- admin media review (images / videos stored by bots) */
+const mediaUI = { bot: '', type: 'visual', skip: 0, limit: 48, blur: true, sel: new Map(), items: [], botsLoaded: false, bots: [] };
+
+async function adminMedia(body) {
+  if (!document.getElementById('mediaReviewCss')) {
+    const st = document.createElement('style'); st.id = 'mediaReviewCss';
+    st.textContent = `.mr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:14px}
+.mr-tile{border:2px solid var(--border,#2a2750);border-radius:14px;overflow:hidden;background:var(--card,#17142f);font-size:12px}.mr-tile.sel{border-color:#dc2626}
+.mr-th{height:170px;display:flex;align-items:center;justify-content:center;background:#0b0a1a;cursor:zoom-in;overflow:hidden;font-size:34px}
+.mr-th img,.mr-th video{width:100%;height:170px;object-fit:cover;transition:filter .15s}.mr-blur .mr-th img,.mr-blur .mr-th video{filter:blur(18px)}.mr-tile:hover .mr-th img,.mr-tile:hover .mr-th video{filter:none}
+.mr-m{padding:8px 10px;word-break:break-word;line-height:1.4}.mr-sel{display:flex;gap:6px;align-items:center;padding:7px 10px;border-top:1px solid var(--border,#2a2750);cursor:pointer}
+.mr-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}#mrLb{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9999;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+#mrLb img,#mrLb video{max-width:94vw;max-height:78vh;border-radius:10px}`;
+    document.head.appendChild(st);
+  }
+  body.innerHTML = `
+  <div class="card">
+    <div class="mr-bar">
+      <select id="mrBot"><option value="">All bots</option></select>
+      <select id="mrType">
+        <option value="visual">Images + videos</option><option value="image">Images only</option><option value="video">Videos only</option><option value="audio">Audio</option><option value="all">Everything</option>
+      </select>
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="mrBlur" ${mediaUI.blur ? 'checked' : ''}/> Blur thumbnails (hover to reveal)</label>
+      <button class="btn btn-ghost" id="mrRefresh">Refresh</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-ghost" id="mrPrev">Prev</button><button class="btn btn-ghost" id="mrNext">Next</button>
+      <button class="btn btn-danger" id="mrDel" disabled>Delete selected (0)</button>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin:10px 0 0" id="mrInfo">Loading...</p>
+    <div class="mr-grid" id="mrGrid"></div>
+  </div>
+  <div id="mrLb"><div id="mrLbc"></div><button class="btn btn-ghost" id="mrClose">Close</button></div>`;
+  const q = (id) => document.getElementById(id);
+  const mb = (n) => (n / 1048576).toFixed(2) + ' MB';
+  const updDel = () => { const b = q('mrDel'); b.disabled = !mediaUI.sel.size; b.textContent = `Delete selected (${mediaUI.sel.size})`; };
+
+  async function load(refresh) {
+    q('mrInfo').textContent = 'Loading...';
+    try {
+      const m = await api(`/api/admin/media?limit=${mediaUI.limit}&skip=${mediaUI.skip}&type=${mediaUI.type}${mediaUI.bot ? '&bot=' + encodeURIComponent(mediaUI.bot) : ''}${refresh ? '&refresh=1' : ''}`, { cache: false, timeout: 60000 });
+      if (!mediaUI.botsLoaded) {
+        mediaUI.botsLoaded = true;
+        q('mrBot').innerHTML = '<option value="">All bots</option>' + m.bots.sort((a, b) => b.files - a.files).map((x) => `<option value="${esc(x.id)}">${esc((x.name || x.id) + (x.owner ? ' - ' + x.owner : '') + ' (' + x.files + ')')}</option>`).join('');
+      }
+      q('mrBot').value = mediaUI.bot; q('mrType').value = mediaUI.type;
+      mediaUI.items = m.items; mediaUI.sel.clear(); updDel();
+      q('mrInfo').textContent = `${m.items.length} item(s) from #${mediaUI.skip + 1}${m.hasMore ? ' - more on the next page' : ''} - stored on ${m.provider}`;
+      q('mrGrid').innerHTML = m.items.map((i, n) => {
+        const th = i.kind === 'image' ? `<img loading="lazy" src="${i.url}" alt=""/>`
+          : i.kind === 'video' ? `<video preload="metadata" muted src="${i.url}#t=0.5"></video>`
+          : `<span>${i.kind === 'audio' ? '🎵' : '📄'}</span>`;
+        return `<div class="mr-tile${mediaUI.blur ? ' mr-blur' : ''}" data-n="${n}">
+          <div class="mr-th" data-n="${n}">${th}</div>
+          <div class="mr-m"><b>${esc(i.botName || i.bot)}</b>${i.owner ? '<br/>Owner: ' + esc(i.owner) + (i.email ? ' (' + esc(i.email) + ')' : '') : ''}
+            <br/>${esc(i.kind)} - ${mb(i.size)}${i.jid ? ' - from ' + esc(String(i.jid).split('@')[0]) : ''}<br/>${esc(new Date(i.at).toLocaleString())}${i.text ? '<br/><i>' + esc(String(i.text).slice(0, 80)) + '</i>' : ''}</div>
+          <label class="mr-sel"><input type="checkbox" data-n="${n}"/> Select for deletion</label></div>`;
+      }).join('') || '<p style="color:var(--muted)">Nothing to review here.</p>';
+    } catch (e) { q('mrInfo').textContent = 'Error: ' + e.message; }
+  }
+
+  q('mrGrid').onclick = (e) => {
+    const cb = e.target.closest('input[type=checkbox]');
+    if (cb) {
+      const i = mediaUI.items[cb.dataset.n], k = i.bot + '/' + i.id;
+      if (cb.checked) mediaUI.sel.set(k, i); else mediaUI.sel.delete(k);
+      cb.closest('.mr-tile').classList.toggle('sel', cb.checked); updDel(); return;
+    }
+    const th = e.target.closest('.mr-th');
+    if (th) {
+      const i = mediaUI.items[th.dataset.n];
+      q('mrLbc').innerHTML = i.kind === 'video' ? `<video controls autoplay src="${i.url}"></video>` : i.kind === 'image' ? `<img src="${i.url}" alt=""/>` : `<a class="btn" href="${i.url}&download=1">Download file</a>`;
+      q('mrLb').style.display = 'flex';
+    }
+  };
+  q('mrClose').onclick = () => { q('mrLb').style.display = 'none'; q('mrLbc').innerHTML = ''; };
+  q('mrBlur').onchange = (e) => { mediaUI.blur = e.target.checked; document.querySelectorAll('.mr-tile').forEach((t) => t.classList.toggle('mr-blur', mediaUI.blur)); };
+  q('mrBot').onchange = (e) => { mediaUI.bot = e.target.value; mediaUI.skip = 0; load(); };
+  q('mrType').onchange = (e) => { mediaUI.type = e.target.value; mediaUI.skip = 0; load(); };
+  q('mrRefresh').onclick = () => load(true);
+  q('mrPrev').onclick = () => { mediaUI.skip = Math.max(0, mediaUI.skip - mediaUI.limit); load(); };
+  q('mrNext').onclick = () => { mediaUI.skip += mediaUI.limit; load(); };
+  q('mrDel').onclick = async () => {
+    if (!mediaUI.sel.size || !confirm(`Permanently delete ${mediaUI.sel.size} file(s) from all storage? This cannot be undone.`)) return;
+    try {
+      const r = await api('/api/admin/media', { method: 'DELETE', body: { items: [...mediaUI.sel.values()].map((i) => ({ bot: i.bot, id: i.id })) } });
+      toast(`${r.deleted} file(s) deleted`); load(true);
+    } catch (e) { toast(e.message, 'err'); }
+  };
+  load();
 }
 
 /* ---------------------------------------------------------------- admin audit log */
