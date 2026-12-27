@@ -33,7 +33,7 @@ html:not([data-lb-theme="light"]) body { background: radial-gradient(900px 500px
 .pwa-fab, #pwaInstall, .install-fab, [data-android-fab] { transform: scale(.88); transform-origin: right bottom; opacity: .95; }
 
 /* cards */
-.card, .panel, .bot-card, .stat, .plan { border-radius: 22px !important; background: linear-gradient(180deg, var(--surface-2), var(--surface)) !important; border: 1px solid var(--line) !important; }
+.card, .panel, .bot-card, .stat, .plan { border-radius: 22px !important; background: linear-gradient(180deg, rgba(28,18,62,.58), rgba(18,13,38,.5)) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--line) !important; }
 
 /* ---- bot card: status stripe, calm layout, tidy action grid ---- */
 .bot-card { position: relative; overflow: hidden; padding: 18px !important; }
