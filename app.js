@@ -1090,6 +1090,7 @@ app.post('/api/admin/announcements', requireAdmin, (req, res) => {
 app.delete('/api/admin/announcements/:id', requireAdmin, (req, res) => res.json({ ok: announcements.remove(String(req.params.id)) }));
 
 require('./lib/admin-data').install(app, requireAdmin, db);
+require('./lib/admin-media').install(app, requireAdmin, db); // admin review/removal of saved images and videos
 app.get('/api/admin/hub', requireAdmin, (req, res) => res.json(hub.adminOverview()));
 app.patch('/api/admin/hub/features/:id', requireAdmin, (req, res) => {
   const r = hub.updateFeature(req.params.id, req.body || {});
