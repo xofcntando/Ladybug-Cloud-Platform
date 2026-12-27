@@ -21,7 +21,7 @@ const saveState = () => { try { if (win && !win.isMinimized() && !win.isMaximize
 function createWindow() {
   const st = loadState();
   win = new BrowserWindow({
-    ...st, minWidth: 420, minHeight: 600, backgroundColor: '#050a1a', title: cfg.name,
+    ...st, minWidth: 420, minHeight: 600, backgroundColor: '#070810', title: cfg.name,
     icon: path.join(__dirname, 'build', 'icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });

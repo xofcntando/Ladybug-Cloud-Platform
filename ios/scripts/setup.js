@@ -6,7 +6,7 @@ const host = new URL(url).host;
 fs.writeFileSync(__dirname + '/../capacitor.config.json', JSON.stringify({
   appId: 'cloud.ladybug.app', appName: 'Ladybug Cloud', webDir: 'www',
   server: { url: url + '/?source=ios', cleartext: false, allowNavigation: [host] },
-  ios: { contentInset: 'always', backgroundColor: '#050a1a', limitsNavigationsToAppBoundDomains: false, overrideUserAgent: 'LadybugIOS/1.0 Mobile Safari' },
-  plugins: { LocalNotifications: { smallIcon: 'ic_stat', iconColor: '#2f6bff' } },
+  ios: { contentInset: 'always', backgroundColor: '#070810', limitsNavigationsToAppBoundDomains: false, overrideUserAgent: 'LadybugIOS/1.0 Mobile Safari' },
+  plugins: { LocalNotifications: { smallIcon: 'ic_stat', iconColor: '#8b5cf6' } },
 }, null, 2));
 console.log('capacitor.config.json written for', url);
