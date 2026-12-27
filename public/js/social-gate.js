@@ -172,6 +172,15 @@
     }
   }
 
+  /* Never ambush a visitor: wait until they have had a look around (or scrolled) before asking. */
+  var soonTimer = null;
+  function showGateSoon() {
+    if (gateOpen || soonTimer) return;
+    soonTimer = setTimeout(function () {
+      soonTimer = null;
+      if (!isDismissed() && !isAuthRoute()) showGate();
+    }, 25000);
+  }
   function showGate() {
     if (isAuthRoute()) return;
     if (gateOpen) return renderGate();
@@ -413,14 +422,14 @@
       await flushPending();
       refreshBlocks();
       if (allClaimed()) { closeGate(); return; }
-      if (!isDismissed() && !isAuthRoute()) showGate();
+      if (!isDismissed() && !isAuthRoute()) showGateSoon();
       else if (isAuthRoute()) closeGate();
       else closeGate();
     } else {
       rewards = null;
       lastCoins = null;
       refreshBlocks();
-      if (!isDismissed() && !isAuthRoute()) showGate();
+      if (!isDismissed() && !isAuthRoute()) showGateSoon();
       else closeGate();
     }
   }

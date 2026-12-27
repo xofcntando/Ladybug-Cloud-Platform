@@ -78,3 +78,26 @@ body[data-page="/web"] .card:hover,.wa-app .card:hover,.wa-app .btn:hover{transf
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
 }
 @media (max-width:640px){.card:hover,.bot-card:hover,.stat:hover{transform:none}.hero img,.hero svg,.hero .phone{animation:none}}
+
+/* ===== Beta v2: layout + atmosphere fixes (found by looking at the live site) ===== */
+.hero h1,.hero-copy h1{text-wrap:balance;letter-spacing:-.025em;line-height:1.05;font-size:clamp(2.4rem,5.2vw,4.1rem)}
+.hero-copy p,.hero p{text-wrap:pretty}
+/* aurora background that slowly drifts behind everything */
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+  background:radial-gradient(40% 35% at 20% 20%,rgba(139,92,246,.22),transparent 70%),
+             radial-gradient(35% 30% at 80% 15%,rgba(56,200,255,.12),transparent 70%),
+             radial-gradient(40% 35% at 70% 85%,rgba(245,158,11,.10),transparent 70%);
+  animation:bm-drift 26s ease-in-out infinite alternate}
+@keyframes bm-drift{from{transform:translate3d(-2%,-1%,0) scale(1)}to{transform:translate3d(3%,2%,0) scale(1.08)}}
+/* primary button: violet gradient with soft glow */
+.btn-primary{background:linear-gradient(135deg,#a78bfa 0%,#8b5cf6 50%,#6d28d9 100%)!important;color:#fff!important}
+/* glass cards */
+.card,.plan,.stat,.bot-card{backdrop-filter:blur(10px)}
+/* floating widgets: never overlap */
+.pwa-install{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;right:16px!important}
+/* hero/landing sections reveal on scroll (js adds .bm-in) */
+.bm-reveal{opacity:0;transform:translateY(22px);transition:opacity .7s var(--bm-ease),transform .7s var(--bm-ease)}
+.bm-reveal.bm-in{opacity:1;transform:none}
+/* top progress bar */
+#bm-progress{position:fixed;top:0;left:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);z-index:9999;background:linear-gradient(90deg,#f59e0b,#a78bfa,#38c8ff);pointer-events:none}
+@media (prefers-reduced-motion:reduce){body::before{animation:none}.bm-reveal{opacity:1;transform:none}}
