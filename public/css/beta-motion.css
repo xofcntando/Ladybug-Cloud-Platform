@@ -110,7 +110,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 80%);
   animation:bm-grid 18s linear infinite}
 @keyframes bm-grid{to{background-position:0 48px,48px 0}}
-body[data-page="/web"] #tech-bg,body[data-page="/web"]::after,html[data-app="1"] #tech-bg,html[data-appweb="1"] #tech-bg{display:none}
+body[data-page="/web"] #tech-bg,body[data-page="/web"]::after{display:none}
 @media (prefers-reduced-motion:reduce){body::after{animation:none}}
 
 /* Let the fixed background layers show: the page background lives on <html>, not <body> */

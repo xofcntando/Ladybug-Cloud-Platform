@@ -4,7 +4,7 @@
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cv = document.createElement('canvas'); cv.id = 'tech-bg'; cv.setAttribute('aria-hidden', 'true');
   var ctx = cv.getContext('2d'), W = 0, H = 0, dpr = Math.min(devicePixelRatio || 1, 2), pts = [], raf = 0, mx = -999, my = -999;
-  function chromeFree() { var h = document.documentElement; return h.dataset.app === '1' || h.dataset.appweb === '1' || document.body && document.body.dataset.page === '/web' || /#\/web/.test(location.hash); }
+  function chromeFree() { var h = document.documentElement; return (document.body && document.body.dataset.page === '/web') || /#\/web/.test(location.hash); }
   function size() {
     W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     var n = Math.round(Math.min(90, Math.max(24, W * H / 16000))); if (W < 640) n = Math.round(n * .6);
