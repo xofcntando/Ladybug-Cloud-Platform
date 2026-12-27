@@ -27,6 +27,14 @@ services:
       # logins so they survive Render redeploys and sleep. Paste it in the dashboard.
       - key: MONGODB_URI
         sync: false
+      # ImageKit (imagekit.io/dashboard/developer/api-keys) stores all FILES: WhatsApp media,
+      # bot session/data backups and Ladybug Drive uploads. MongoDB keeps only the database.
+      - key: IMAGEKIT_PRIVATE_KEY
+        sync: false
+      - key: IMAGEKIT_PUBLIC_KEY
+        sync: false
+      - key: IMAGEKIT_URL_ENDPOINT
+        sync: false
       # Optional: base64 of a YouTube cookies.txt (Netscape format). Makes the local
       # yt-dlp fallback for .song reliable when YouTube blocks the host IP.
       # Optional second backup on a Pterodactyl/Hydrodactyl panel server (X Systems Hosting).

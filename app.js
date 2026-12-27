@@ -3371,6 +3371,7 @@ app.get('/healthz', (req, res) => {
       return { uriSet: !!raw, uriHost: host, uriHasRawAt: /^mongodb(\+srv)?:\/\/[^/]*@[^/]*@/.test(raw), enabled: ms.enabled, connected: ms.connected, ready: ms.ready, restored: ms.restored, syncError: scrub(ms.lastError), leader: ld.leader, leaderReason: scrub(ld.reason), leaderError: scrub(ld.lastError) };
     })(),
     botCodeInstalled: bots.botCodeInstalled(),
+    imagekit: { ...require('./lib/imagekit').status(), drive: require('./lib/drive-cloud').status(), bots: { provider: require('./lib/persist').status().provider } },
   });
 });
 
@@ -3608,6 +3609,19 @@ setInterval(deletionSweep, 60 * 60 * 1000).unref();
 
 // Keep every bot's session keys, data and saved media mirrored to the cloud copy
 require('./lib/persist').startLoop(() => db.listBots().map((b) => b.id));
+
+// Ladybug Drive files are mirrored to ImageKit (when configured). Refill every drive on boot (background), then keep mirroring.
+{
+  const driveCloud = require('./lib/drive-cloud');
+  const rootOf = (id) => storage.userRoot(id);
+  driveCloud.start(rootOf);
+  if (driveCloud.enabled()) {
+    setTimeout(() => {
+      driveCloud.restoreAll((db.data.users || []).map((u) => u.id), rootOf)
+        .catch((e) => console.error('[drive] restore failed:', e.message));
+    }, 3000).unref();
+  }
+}
 
 // Sample CPU/memory of running bots every 15s
 setInterval(() => { try { bots.sampleResources(); } catch (e) { console.error('[metrics]', e.message); } }, 15 * 1000).unref();
