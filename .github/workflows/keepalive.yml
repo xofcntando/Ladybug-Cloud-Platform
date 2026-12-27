@@ -1,8 +1,8 @@
-# Free keep-alive: pings the Render free instance every 10 minutes so it never sleeps (sleep = bots offline).
+# Free keep-alive: pings the Render free instance every 5 minutes (GitHub's minimum) so it never sleeps (sleep = bots offline).
 name: keepalive
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 jobs:
   ping:
