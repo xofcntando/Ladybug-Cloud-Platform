@@ -5,6 +5,7 @@
 const { ttdl } = require('ruhend-scraper');
 const axios = require('axios');
 const config = require('../../config');
+const progress = require('../../utils/dlProgress');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const YT_API = config.mediaApiUrl;
@@ -131,6 +132,7 @@ module.exports = {
   usage: ',tiktok <TikTok URL>',
 
   async execute(sock, msg, args, extra) {
+    let prog = progress.noop(); // live download notifications
     try {
       if (processedMessages.has(msg.key.id)) return;
       processedMessages.add(msg.key.id);
@@ -149,16 +151,20 @@ module.exports = {
         return extra.reply('That is not a valid TikTok link. Please provide a valid TikTok video URL.');
       }
 
-      await sock.sendMessage(extra.from, { react: { text: '🔄', key: msg.key } });
+      prog = progress.start(sock, msg, { kind: 'video', query: 'TikTok video' });
 
       const dl = await resolveTikTok(url);
       if (!dl?.dl_url || !/^https?:\/\//i.test(dl.dl_url)) {
         throw new Error('Invalid download response');
       }
 
+      prog.found({ title: dl.title && dl.title !== 'TikTok Video' ? dl.title : '' });
+      prog.sending();
       await sendVideo(sock, extra.from, msg, dl.dl_url, dl.title, dl.thumbnail);
+      await prog.done({});
     } catch (err) {
       console.error('[tiktok]', err?.message || err);
+      if (prog.enabled) return prog.fail('Could not download that TikTok. Try a different link.');
       await extra.reply('❌ Failed to download TikTok video. Try again with a different link.');
     }
   },

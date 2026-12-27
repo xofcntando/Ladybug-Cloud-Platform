@@ -70,6 +70,24 @@ const msg = { key: { remoteJid: 'a@s.whatsapp.net', id: 'USERMSG' } };
   await d5.done({});
   assert.strictEqual(s5.log.filter((l) => l.content && l.content.text).length, 0, 'no status text in quiet mode');
 
+  // several files in one post (Instagram carousel): "File 3 of 5", still one message, bar moves forward
+  const s7 = mockSock();
+  const d7 = progress.start(s7, msg, { kind: 'media', query: 'Instagram post' });
+  d7.found({}); for (let i = 1; i <= 5; i += 1) d7.item(i, 5);
+  await d7.done({});
+  const t7 = s7.log.filter((l) => l.content && l.content.text);
+  assert.strictEqual(t7.filter((l) => !l.content.edit).length, 1);
+  assert.ok(t7.some((l) => /File \d of 5/.test(l.content.text)), 'shows file N of M');
+  // error(): strips the cross and closes the status as a failure; the noop version hands back to the reply
+  const s8 = mockSock();
+  const d8 = progress.start(s8, msg, { kind: 'media', query: 'x' });
+  await d8.error('\u274C No media found at the provided link.\nMore detail');
+  const f8 = s8.log.filter((l) => l.content && l.content.text).pop().content.text;
+  assert.ok(/No media found at the provided link\./.test(f8) && !/More detail/.test(f8));
+  let handed = null;
+  progress.noop().error('\u274C nope', (t) => { handed = t; });
+  assert.strictEqual(handed, '\u274C nope');
+
   // kill switch and bad input
   process.env.LADYBUG_DL_PROGRESS = '0';
   assert.strictEqual(progress.start(mockSock(), msg, {}).enabled, false);

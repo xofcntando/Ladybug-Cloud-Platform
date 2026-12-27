@@ -4,6 +4,7 @@
 
 const axios = require('axios');
 const config = require('../../config');
+const progress = require('../../utils/dlProgress');
 
 // Store processed message IDs to prevent duplicates
 const processedMessages = new Set();
@@ -16,6 +17,7 @@ module.exports = {
   usage: '.pinterest <Pinterest URL>',
   
   async execute(sock, msg, args, extra) {
+    let prog = progress.noop(); // live download notifications
     try {
       // Check if message has already been processed
       if (processedMessages.has(msg.key.id)) {
@@ -63,9 +65,7 @@ module.exports = {
       
       const pinterestUrl = urlMatch[0];
       
-      await sock.sendMessage(extra.from, {
-        react: { text: '📥', key: msg.key }
-      });
+      prog = progress.start(sock, msg, { kind: 'media', query: 'Pinterest pin' });
       
       // Call Pinterest API
       const apiUrl = `https://api.nexray.web.id/downloader/pinterest?url=${encodeURIComponent(pinterestUrl)}`;
@@ -83,18 +83,18 @@ module.exports = {
         if (error.response) {
           const status = error.response.status;
           if (status === 400) {
-            return await extra.reply('❌ Bad Request: Invalid Pinterest URL. Please check the link.');
+            return prog.enabled ? prog.error('❌ Bad Request: Invalid Pinterest URL. Please check the link.') : extra.reply('❌ Bad Request: Invalid Pinterest URL. Please check the link.');
           } else if (status === 429) {
-            return await extra.reply('❌ Rate limit exceeded. Please try again later.');
+            return prog.enabled ? prog.error('❌ Rate limit exceeded. Please try again later.') : extra.reply('❌ Rate limit exceeded. Please try again later.');
           } else if (status === 500) {
-            return await extra.reply('❌ Server error. Please try again later.');
+            return prog.enabled ? prog.error('❌ Server error. Please try again later.') : extra.reply('❌ Server error. Please try again later.');
           }
         }
-        return await extra.reply('❌ Failed to fetch Pinterest content. Please try again.');
+        return prog.enabled ? prog.error('❌ Failed to fetch Pinterest content. Please try again.') : extra.reply('❌ Failed to fetch Pinterest content. Please try again.');
       }
       
       if (!response.data || !response.data.status || !response.data.result) {
-        return await extra.reply('❌ Invalid response from API. The pin might not exist or be private.');
+        return prog.enabled ? prog.error('❌ Invalid response from API. The pin might not exist or be private.') : extra.reply('❌ Invalid response from API. The pin might not exist or be private.');
       }
       
       const pinData = response.data.result;
@@ -121,9 +121,10 @@ module.exports = {
       // Debug: log the response structure if no media URL found
       if (!imageUrl) {
         console.error('Pinterest API response structure:', JSON.stringify(pinData, null, 2));
-        return await extra.reply('❌ No media URL found in API response. The pin might be a video or have a different format.');
+        return prog.enabled ? prog.error('❌ No media URL found in API response. The pin might be a video or have a different format.') : extra.reply('❌ No media URL found in API response. The pin might be a video or have a different format.');
       }
       
+      prog.found({ title: pinData.title || '' });
       // Build caption
       let caption = `📌 *${title}*\n\n`;
       if (author && author !== 'Unknown') {
@@ -131,6 +132,7 @@ module.exports = {
       }
       caption += `\n*Downloaded by ${config.botName}*`;
       
+      prog.sending();
       // Send only the main media (not thumbnail separately to avoid duplicates)
       if (isVideo) {
         // Download video as buffer (Pinterest tokenized URLs need to be downloaded)
@@ -166,7 +168,7 @@ module.exports = {
           }, { quoted: msg });
         } catch (videoError) {
           console.error('Video download/send error:', videoError.message);
-          return await extra.reply('❌ Failed to download or send video. The video might be expired or require authentication.');
+          return prog.enabled ? prog.error('❌ Failed to download or send video. The video might be expired or require authentication.') : extra.reply('❌ Failed to download or send video. The video might be expired or require authentication.');
         }
       } else {
         // For images, use the main image URL (not thumbnail)
@@ -175,10 +177,11 @@ module.exports = {
           caption: caption
         }, { quoted: msg });
       }
+      await prog.done({});
       
     } catch (error) {
       console.error('Error in pinterest command:', error);
-      return await extra.reply(`❌ Error: ${error.message || 'Unknown error occurred'}`);
+      return prog.enabled ? prog.error(`❌ Error: ${error.message || 'Unknown error occurred'}`) : extra.reply(`❌ Error: ${error.message || 'Unknown error occurred'}`);
     }
   },
 };

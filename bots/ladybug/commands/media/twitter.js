@@ -4,6 +4,7 @@
 
 const axios = require('axios');
 const config = require('../../config');
+const progress = require('../../utils/dlProgress');
 
 const TWITTER_PATTERNS = [
   /https?:\/\/(?:www\.)?(?:twitter|x)\.com\//i,
@@ -162,6 +163,7 @@ module.exports = {
   usage: ',twitter <X URL>',
 
   async execute(sock, msg, args, extra) {
+    let prog = progress.noop(); // live download notifications
     try {
       if (processedMessages.has(msg.key.id)) return;
       processedMessages.add(msg.key.id);
@@ -181,29 +183,38 @@ module.exports = {
         return extra.reply('❌ Invalid link. Use a valid `x.com` or `twitter.com` post URL.');
       }
 
-      await sock.sendMessage(extra.from, { react: { text: '🔄', key: msg.key } });
+      prog = progress.start(sock, msg, { kind: 'media', query: 'X / Twitter post' });
 
       const media = await resolveMedia(url);
       const best = pickBestVideo(media.videos);
 
+      prog.found({});
       if (best) {
+        prog.sending();
         await sendVideo(sock, extra.from, msg, best.url, best.quality);
+        await prog.done({});
         return;
       }
 
       if (media.thumbnail) {
+        prog.sending();
         await sendImage(sock, extra.from, msg, media.thumbnail);
+        await prog.done({});
         return;
       }
 
       if (media.mp3Url) {
+        prog.sending();
         await sendAudio(sock, extra.from, msg, media.mp3Url);
+        await prog.done({});
         return;
       }
 
+      if (prog.enabled) return prog.fail('No downloadable media found for this post.');
       return extra.reply('❌ No downloadable media found for this post.');
     } catch (error) {
       console.error('[twitter]', error.message);
+      if (prog.enabled) return prog.fail('Could not download from X / Twitter. Try another link or try again later.');
       await extra.reply('❌ Failed to download from Twitter / X. Try another link or try again later.');
     }
   },

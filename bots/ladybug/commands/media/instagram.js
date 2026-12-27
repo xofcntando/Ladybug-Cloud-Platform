@@ -4,6 +4,7 @@
 
 const { igdl } = require('ruhend-scraper');
 const config = require('../../config');
+const progress = require('../../utils/dlProgress');
 
 // Store processed message IDs to prevent duplicates
 const processedMessages = new Set();
@@ -44,6 +45,7 @@ module.exports = {
   usage: '<Instagram URL>',
   
   async execute(sock, msg, args, extra) {
+    let prog = progress.noop(); // live download notifications
     try {
       const chatId = extra.from;
       
@@ -83,14 +85,12 @@ module.exports = {
         return extra.reply('That is not a valid Instagram link. Please provide a valid Instagram post, reel, or video link.');
       }
       
-      await sock.sendMessage(chatId, {
-        react: { text: '📥', key: msg.key }
-      });
+      prog = progress.start(sock, msg, { kind: 'media', query: 'Instagram post' });
       
       const downloadData = await igdl(text);
       
       if (!downloadData || !downloadData.data || downloadData.data.length === 0) {
-        return extra.reply('❌ No media found at the provided link. The post might be private or the link is invalid.');
+        return prog.enabled ? prog.error('❌ No media found at the provided link. The post might be private or the link is invalid.') : extra.reply('❌ No media found at the provided link. The post might be private or the link is invalid.');
       }
       
       const mediaData = downloadData.data;
@@ -102,11 +102,13 @@ module.exports = {
       const mediaToDownload = uniqueMedia.slice(0, 20);
       
       if (mediaToDownload.length === 0) {
-        return extra.reply('❌ No valid media found to download. This might be a private post or the scraper failed.');
+        return prog.enabled ? prog.error('❌ No valid media found to download. This might be a private post or the scraper failed.') : extra.reply('❌ No valid media found to download. This might be a private post or the scraper failed.');
       }
       
-      // Download all media silently without status messages
+      prog.found({});
+      let delivered = 0;
       for (let i = 0; i < mediaToDownload.length; i++) {
+        prog.item(i + 1, mediaToDownload.length);
         try {
           const media = mediaToDownload[i];
           const mediaUrl = media.url;
@@ -130,6 +132,8 @@ module.exports = {
             }, { quoted: msg });
           }
           
+          delivered += 1;
+
           // Add small delay between downloads to prevent rate limiting
           if (i < mediaToDownload.length - 1) {
             await new Promise(resolve => setTimeout(resolve, 1000));
@@ -140,8 +144,11 @@ module.exports = {
           // Continue with next media if one fails
         }
       }
+      if (delivered > 0) await prog.done({});
+      else if (prog.enabled) await prog.fail('Could not download that post. It may be private or the link is invalid.');
     } catch (error) {
       console.error('Error in Instagram command:', error);
+      if (prog.enabled) return prog.fail('Something went wrong while processing the Instagram link. Please try again.');
       await extra.reply('❌ An error occurred while processing the Instagram request. Please try again.');
     }
   }

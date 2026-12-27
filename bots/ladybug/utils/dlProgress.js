@@ -45,6 +45,7 @@ const PCT = { search: 8, found: 25, downloading: 55, sending: 90, done: 100 };
 const KIND = {
   audio: { icon: '\u{1F3B5}', noun: 'song', presence: 'recording', verb: 'Downloading audio' },
   video: { icon: '\u{1F3AC}', noun: 'video', presence: 'composing', verb: 'Downloading video' },
+  media: { icon: '\u{1F5BC}\uFE0F', noun: 'media', presence: 'composing', verb: 'Downloading' },
   file: { icon: '\u{1F4E6}', noun: 'file', presence: 'composing', verb: 'Downloading' },
 };
 
@@ -67,7 +68,7 @@ async function safely(fn) {
 
 function noop() {
   const none = async () => {};
-  return { enabled: false, found: none, downloading: none, converting: none, sending: none, done: none, fail: none, stop: none };
+  return { enabled: false, found: none, downloading: none, converting: none, sending: none, item: none, done: none, fail: none, stop: none, error: (text, replyFn) => (typeof replyFn === 'function' ? replyFn(text) : undefined) };
 }
 
 /**
@@ -169,6 +170,14 @@ function start(sock, msg, opts = {}) {
       show(`${k.verb}\u2026`, extra);
     },
 
+    /** Several files in one post: "Sending 3 of 12". */
+    item(i, n) {
+      const span = PCT.sending - PCT.found;
+      state.pct = Math.max(state.pct, Math.round(PCT.found + (span * Math.max(0, i - 1)) / Math.max(1, n)));
+      state.stage = 'Sending';
+      show('Sending\u2026', `\u{1F4E4} File ${i} of ${n}`);
+    },
+
     async converting() {
       state.pct = Math.max(state.pct, 80);
       state.stage = 'Converting';
@@ -200,6 +209,11 @@ function start(sock, msg, opts = {}) {
       else await safely(() => sock.sendMessage(chatId, { text }, { quoted: msg }));
       await stop();
       await react('\u274C');
+    },
+
+    /** Failure with a one-line reason; falls back to the command's own reply when notifications are off. */
+    error(text, replyFn) {
+      return this.fail(String(text || '').replace(/^\s*\u274C\s*/, '').split('\n')[0]);
     },
 
     stop,

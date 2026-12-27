@@ -5,6 +5,7 @@
 const { facebookdl } = require('@bochilteam/scraper-facebook');
 const axios = require('axios');
 const config = require('../../config');
+const progress = require('../../utils/dlProgress');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const YT_API = config.mediaApiUrl;
@@ -136,6 +137,7 @@ module.exports = {
   usage: ',facebook <Facebook URL>',
 
   async execute(sock, msg, args, extra) {
+    let prog = progress.noop(); // live download notifications
     try {
       if (processedMessages.has(msg.key.id)) return;
       processedMessages.add(msg.key.id);
@@ -154,16 +156,20 @@ module.exports = {
         return extra.reply('That is not a valid Facebook link. Please provide a valid Facebook video or reel URL.');
       }
 
-      await sock.sendMessage(extra.from, { react: { text: '🔄', key: msg.key } });
+      prog = progress.start(sock, msg, { kind: 'video', query: 'Facebook video' });
 
       const dl = await resolveFacebook(url);
       if (!dl.buffer && (!dl.dl_url || !/^https?:\/\//i.test(dl.dl_url))) {
         throw new Error('Invalid download response');
       }
 
+      prog.found({ title: dl.title && !/^facebook video$/i.test(dl.title) ? dl.title : '' });
+      prog.sending({ bytes: dl.buffer ? dl.buffer.length : 0 });
       await sendVideo(sock, extra.from, msg, dl.dl_url, dl.title, dl.buffer);
+      await prog.done({ bytes: dl.buffer ? dl.buffer.length : 0 });
     } catch (err) {
       console.error('[facebook]', err?.message || err);
+      if (prog.enabled) return prog.fail('Could not download that Facebook video. Try a different link.');
       await extra.reply('❌ Failed to download Facebook video. Try again with a different link.');
     }
   },
