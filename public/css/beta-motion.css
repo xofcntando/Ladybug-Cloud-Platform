@@ -1,0 +1,80 @@
+/* Beta motion + polish layer. Loaded last. Calm, GPU-friendly (transform/opacity only),
+   and fully disabled under prefers-reduced-motion. Never touches the WhatsApp client. */
+:root{--bm-ease:cubic-bezier(.2,.8,.25,1);--bm-spring:cubic-bezier(.34,1.56,.64,1);--bm-violet:139,92,246;--bm-amber:245,158,11}
+html{scroll-behavior:smooth}
+::selection{background:rgba(var(--bm-violet),.4);color:#fff}
+
+/* Page + modal entrances */
+@keyframes bm-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes bm-pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes bm-fade{from{opacity:0}to{opacity:1}}
+@keyframes bm-shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
+@keyframes bm-pulse{0%,100%{box-shadow:0 0 0 0 rgba(var(--bm-amber),.45)}60%{box-shadow:0 0 0 7px rgba(var(--bm-amber),0)}}
+@keyframes bm-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes bm-sheen{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
+
+.wrap>*{animation:bm-rise .5s var(--bm-ease) both}
+.wrap>*:nth-child(2){animation-delay:.05s}.wrap>*:nth-child(3){animation-delay:.1s}
+.wrap>*:nth-child(4){animation-delay:.15s}.wrap>*:nth-child(n+5){animation-delay:.2s}
+.modal{animation:bm-pop .28s var(--bm-ease) both}
+.modal-back{animation:bm-fade .2s ease both;backdrop-filter:blur(6px)}
+.toast{animation:bm-pop .3s var(--bm-spring) both}
+
+/* Cards: lift, glow edge, staggered grids */
+.card,.bot-card,.stat{transition:transform .25s var(--bm-ease),box-shadow .25s var(--bm-ease),border-color .25s ease;will-change:transform}
+.card:hover,.bot-card:hover,.stat:hover{transform:translateY(-3px);border-color:rgba(var(--bm-violet),.5);box-shadow:0 18px 40px -18px rgba(var(--bm-violet),.55),0 0 0 1px rgba(var(--bm-violet),.18)}
+.grid>*{animation:bm-rise .5s var(--bm-ease) both}
+.grid>*:nth-child(1){animation-delay:.04s}.grid>*:nth-child(2){animation-delay:.08s}
+.grid>*:nth-child(3){animation-delay:.12s}.grid>*:nth-child(4){animation-delay:.16s}
+.grid>*:nth-child(n+5){animation-delay:.2s}
+
+/* Buttons: press feedback + sheen on primary */
+.btn{transition:transform .15s var(--bm-ease),background .2s ease,border-color .2s ease,box-shadow .25s ease;position:relative;overflow:hidden}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px) scale(.98)}
+.btn-primary{box-shadow:0 8px 22px -10px rgba(var(--bm-violet),.9)}
+.btn-primary:hover{box-shadow:0 12px 28px -10px rgba(var(--bm-violet),1)}
+.btn-primary::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
+.btn-primary:hover::after{animation:bm-sheen .7s var(--bm-ease)}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(var(--bm-amber),.4)}
+
+/* Inputs */
+input,select,textarea{transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+input:focus,select:focus,textarea:focus{border-color:rgba(var(--bm-violet),.8)}
+
+/* Nav + links */
+.nav{transition:background .3s ease,box-shadow .3s ease}
+.nav-links a,.nav-link{transition:color .2s ease,background .2s ease,transform .2s var(--bm-ease)}
+.nav-links a:hover,.nav-link:hover{transform:translateY(-1px)}
+.brand .beta-tag,.beta-tag{animation:bm-pulse 2.8s ease-out infinite}
+
+/* Badges & status dots */
+.badge,.pill{transition:transform .2s var(--bm-spring)}
+.badge:hover,.pill:hover{transform:scale(1.06)}
+.dot.on,.status-dot.running,.dot.running{animation:bm-pulse 2.4s ease-out infinite}
+
+/* Hero: gentle float on media, gradient text drift */
+.hero img,.hero svg,.hero .phone{animation:bm-float 6s ease-in-out infinite}
+
+/* Loading skeletons: add class="skeleton" to any placeholder */
+.skeleton{border-radius:10px;color:transparent!important;background:linear-gradient(100deg,rgba(255,255,255,.04) 30%,rgba(var(--bm-violet),.16) 50%,rgba(255,255,255,.04) 70%) 0 0/200% 100%;animation:bm-shimmer 1.4s linear infinite}
+
+/* Tables */
+tbody tr{transition:background .18s ease}
+tbody tr:hover{background:rgba(var(--bm-violet),.08)}
+
+/* Slim themed scrollbars */
+*{scrollbar-width:thin;scrollbar-color:rgba(var(--bm-violet),.5) transparent}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:rgba(var(--bm-violet),.45);border-radius:9px}
+::-webkit-scrollbar-thumb:hover{background:rgba(var(--bm-violet),.75)}
+
+/* Keep the WhatsApp client and installed app shell calm */
+body[data-page="/web"] .card:hover,.wa-app .card:hover,.wa-app .btn:hover{transform:none;box-shadow:none}
+.wa-app .wrap>*,.wa-app .grid>*{animation:none}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
+}
+@media (max-width:640px){.card:hover,.bot-card:hover,.stat:hover{transform:none}.hero img,.hero svg,.hero .phone{animation:none}}
