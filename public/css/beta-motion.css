@@ -101,3 +101,14 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 /* top progress bar */
 #bm-progress{position:fixed;top:0;left:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);z-index:9999;background:linear-gradient(90deg,#f59e0b,#a78bfa,#38c8ff);pointer-events:none}
 @media (prefers-reduced-motion:reduce){body::before{animation:none}.bm-reveal{opacity:1;transform:none}}
+
+/* ===== Tech background ===== */
+#tech-bg{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;opacity:.9}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(rgba(167,139,250,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(167,139,250,.06) 1px,transparent 1px);
+  background-size:48px 48px;
+  -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 30%,transparent 80%);
+  animation:bm-grid 18s linear infinite}
+@keyframes bm-grid{to{background-position:0 48px,48px 0}}
+body[data-page="/web"] #tech-bg,body[data-page="/web"]::after,html[data-app="1"] #tech-bg,html[data-appweb="1"] #tech-bg{display:none}
+@media (prefers-reduced-motion:reduce){body::after{animation:none}}
