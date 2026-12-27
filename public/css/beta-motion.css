@@ -112,3 +112,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 @keyframes bm-grid{to{background-position:0 48px,48px 0}}
 body[data-page="/web"] #tech-bg,body[data-page="/web"]::after,html[data-app="1"] #tech-bg,html[data-appweb="1"] #tech-bg{display:none}
 @media (prefers-reduced-motion:reduce){body::after{animation:none}}
+
+/* Let the fixed background layers show: the page background lives on <html>, not <body> */
+html:not([data-lb-theme="light"]){background:#0a0818}
+html:not([data-lb-theme="light"]) body{background:none!important}
+html[data-lb-theme="light"] #tech-bg{opacity:.35}
